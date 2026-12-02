@@ -48,9 +48,13 @@ and `Material` interfaces, and the one line each new feature adds to register it
 
 ## License
 
-Islet is source-available, not open source. You may run the official releases and read the code. You may
-not modify, redistribute or sell it. The full terms are in [LICENSE](LICENSE).
+Islet is free software under the GNU General Public License v3.0 or later. The full text is in
+[LICENSE](LICENSE). You may use, study, change and share it. If you share a changed version, you must share its
+source code under the same license.
 
-Bug reports and feature ideas are welcome in Issues. Pull requests are not accepted.
+The name "Islet" and the Islet logo are not covered by the license. A fork or a changed version must use a
+different name and logo.
 
-Copyright The Islet Authors. All rights reserved.
+Bug reports and feature ideas are welcome in Issues.
+
+Copyright The Islet Authors.

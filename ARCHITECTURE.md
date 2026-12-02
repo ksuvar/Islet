@@ -1,12 +1,12 @@
 # Islet — architecture contract
 
 Islet is a Windows 10/11 dynamic-island / notch app written in Rust.
-It is free to use and source-available (see LICENSE). **Rules for everyone working on this repo:**
+It is free software under GPL-3.0-or-later (see LICENSE). **Rules for everyone working on this repo:**
 
 - Original work only. Never decompile, disassemble, or copy code, strings, images, icons or fonts from any other
   product. All wording, icons and visuals are our own. Never name other commercial notch apps in code, docs,
   commits or UI. (Contributors with local design notes keep them in the git-ignored `.local/` folder.)
-- This repo is PUBLIC (source-available, all rights reserved): no personal paths, emails, tokens or machine-specific data in committed files.
+- This repo is PUBLIC (GPL-3.0-or-later): no personal paths, emails, tokens or machine-specific data in committed files.
 - Anonymity: no real names, emails, usernames, machine names, user paths (C:\Users\...) or other personal data
   in code, docs, tests, screenshots or commit messages. Copyright lines say "The Islet Authors".
 - Commits: author is the repo's configured git identity; no co-author trailers or tool signatures in commits or docs.
