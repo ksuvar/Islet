@@ -54,6 +54,8 @@ Release files are not code signed yet, so Windows SmartScreen may warn before th
 
 ## Privacy
 
+The full policy is in [PRIVACY.md](PRIVACY.md).
+
 - Islet has no telemetry and no account. It does not collect or send anything about you.
 - The update check asks GitHub for the latest release. When you click Update, it downloads the setup and its
   checksum from GitHub. You can turn automatic checks off in Settings.
