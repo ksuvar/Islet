@@ -1,0 +1,20 @@
+// Settings page "agents" (sidebar order is fixed in settings_ui/mod.rs). Rows: see controls.js.
+Islet.page("agents", (ui) => [
+  ui.toggle("agents.show"),
+  ui.toggle("agents.tab"),
+  ui.toggle("agents.notify_needs_you"),
+  ui.toggle("agents.needs_you_sound"),
+  ui.toggle("agents.notify_done"),
+  ui.head("connectors"),
+  ui.actions("Claude Code", [["ui.connect", "agents.connect", "claude"], ["ui.disconnect", "agents.disconnect", "claude"]]),
+  ui.actions("Codex", [["ui.connect", "agents.connect", "codex"], ["ui.disconnect", "agents.disconnect", "codex"]]),
+  ui.actions("Gemini CLI", [["ui.connect", "agents.connect", "gemini"], ["ui.disconnect", "agents.disconnect", "gemini"]]),
+  ui.actions("T3 Code", [["ui.connect", "agents.connect", "t3"], ["ui.disconnect", "agents.disconnect", "t3"]]),
+  ui.actions("Hermes", [["ui.connect", "agents.connect", "hermes"], ["ui.disconnect", "agents.disconnect", "hermes"]]),
+  ui.actions("Cursor CLI", [["ui.connect", "agents.connect", "cursor"], ["ui.disconnect", "agents.disconnect", "cursor"]]),
+  ui.actions("OpenCode", [["ui.connect", "agents.connect", "opencode"], ["ui.disconnect", "agents.disconnect", "opencode"]]),
+  ui.actions("Aider", [["ui.connect", "agents.connect", "aider"], ["ui.disconnect", "agents.disconnect", "aider"]]),
+  ui.actions("GitHub Copilot CLI", [["ui.connect", "agents.connect", "copilot"], ["ui.disconnect", "agents.disconnect", "copilot"]]),
+  ui.actions("Qwen Code", [["ui.connect", "agents.connect", "qwen"], ["ui.disconnect", "agents.disconnect", "qwen"]]),
+  ui.list("agents.custom"),
+]);

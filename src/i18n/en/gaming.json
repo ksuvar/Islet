@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "Allow",
+  "s.gaming.fps_counter": "FPS counter",
+  "s.gaming.fps_counter.hint": "Counting frames needs a one-time Windows permission (the Performance Log Users group). Allow asks once and takes effect after you sign out and back in.",
+  "gaming.notice.permission_title": "FPS needs a one-time permission",
+  "gaming.notice.permission_body": "Open Settings, Gaming, and press Allow next to FPS counter.",
+  "gaming.notice.ready_title": "FPS counter is ready",
+  "gaming.notice.ready_body": "Islet can already read Windows' frame events.",
+  "gaming.notice.allowed_title": "FPS counter allowed",
+  "gaming.notice.allowed_body": "Sign out of Windows and back in once; then the strip counts frames.",
+  "gaming.notice.failed_title": "Permission not added",
+  "gaming.notice.failed_body": "Nothing changed. You can try again in Settings, Gaming."
+}

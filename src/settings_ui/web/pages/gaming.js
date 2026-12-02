@@ -1,0 +1,21 @@
+// Settings page "gaming" (sidebar order is fixed in settings_ui/mod.rs). Rows: see controls.js.
+Islet.page("gaming", (ui) => [
+  ui.select("island.fullscreen_games", ["strip", "hide", "keep"]),
+  ui.toggle("gaming.hide_in_fullscreen"),
+  ui.head("overlay"),
+  ui.toggle("gaming.gamer_overlay"),
+  ui.toggle("gaming.overlay_everywhere"),
+  ui.toggle("gaming.overlay_every_fullscreen"),
+  ui.actions("s.gaming.fps_counter", [["gaming.allow", "gaming.allow_fps"]], Islet.t("s.gaming.fps_counter.hint")),
+  ui.toggle("gaming.fps"),
+  ui.toggle("gaming.cpu"),
+  ui.toggle("gaming.gpu"),
+  ui.toggle("gaming.ram"),
+  ui.toggle("gaming.network"),
+  ui.toggle("gaming.upload"),
+  ui.toggle("gaming.clock"),
+  ui.toggle("gaming.usage_bars"),
+  ui.select("gaming.strip_background", ["black", "glass", "none"]),
+  ui.head("rules"),
+  ui.json("gaming.rules"),
+]);

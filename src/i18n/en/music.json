@@ -1,0 +1,8 @@
+{
+  "music.position": "Position",
+  "music.palette": "Album colours",
+  "music.lyrics": "Lyrics",
+  "music.lyrics_loading": "Looking for lyrics…",
+  "music.lyrics_none": "No synced lyrics for this song",
+  "music.lyrics_video": "No lyrics for music videos"
+}

@@ -1,0 +1,8 @@
+{
+  "music.position": "Konum",
+  "music.palette": "Albüm renkleri",
+  "music.lyrics": "Şarkı sözleri",
+  "music.lyrics_loading": "Şarkı sözleri aranıyor…",
+  "music.lyrics_none": "Bu şarkı için eşzamanlı söz yok",
+  "music.lyrics_video": "Müzik videolarında söz gösterilmez"
+}

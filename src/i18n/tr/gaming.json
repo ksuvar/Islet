@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "İzin ver",
+  "s.gaming.fps_counter": "FPS sayacı",
+  "s.gaming.fps_counter.hint": "Kareleri saymak için bir kerelik Windows izni gerekir (Performans Günlüğü Kullanıcıları grubu). İzin ver bir kez sorar; oturumu kapatıp yeniden açınca geçerli olur.",
+  "gaming.notice.permission_title": "FPS için bir kerelik izin gerekiyor",
+  "gaming.notice.permission_body": "Ayarlar'da Oyun bölümünü açın ve FPS sayacının yanındaki İzin ver'e basın.",
+  "gaming.notice.ready_title": "FPS sayacı hazır",
+  "gaming.notice.ready_body": "Islet, Windows'un kare olaylarını zaten okuyabiliyor.",
+  "gaming.notice.allowed_title": "FPS sayacına izin verildi",
+  "gaming.notice.allowed_body": "Windows oturumunu bir kez kapatıp yeniden açın; ardından şerit kareleri sayar.",
+  "gaming.notice.failed_title": "İzin eklenmedi",
+  "gaming.notice.failed_body": "Hiçbir şey değişmedi. Ayarlar'daki Oyun bölümünden yeniden deneyebilirsiniz."
+}

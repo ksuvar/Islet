@@ -1,0 +1,28 @@
+Islet License
+
+Copyright (c) 2026 The Islet Authors. All rights reserved.
+
+The source code in this repository is public so that people can read it, check what the program does and
+report bugs. Islet is not open source software.
+
+You may:
+
+- download the official Islet releases from https://github.com/ksuvar/islet/releases and run them on your
+  own computers, for personal or work use, free of charge;
+- read the source code, and copy it to your own computer only to read it or to build it there for your own
+  use.
+
+You may not, without written permission from the copyright holders:
+
+- modify the source code or create works based on it, in whole or in part;
+- distribute, publish, sublicense, sell or host the source code, builds made from it, or modified versions;
+- use the name "Islet", its logo or its icons for another product.
+
+Forking this repository on GitHub, which GitHub's Terms of Service allow, does not give you any of the
+rights above.
+
+Third-party components keep their own licenses. Cargo.lock lists the Rust crates Islet uses.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE
+OR ITS USE.
