@@ -1,0 +1,143 @@
+# Builds and publishes a release when a v* tag is pushed (for example v0.2.0).
+# Run it by hand (workflow_dispatch) for a dry run: same build, the files are uploaded as a workflow artifact only.
+# A manual run never publishes, even with a tag picked as its ref. The build job has a read-only token; only the
+# publish job, which runs no repository code, can write.
+# Assets (tools/build.ps1): IsletSetup-<v>.exe, Islet-<v>-portable.exe, Islet-<v>-portable.zip, one .sha256 per
+# file (the update checker reads IsletSetup-<v>.exe.sha256) and SHA256SUMS.txt. Every file gets a build
+# provenance attestation, checked with "gh attestation verify <file> --repo <owner>/<repo>".
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rust toolchain
+        run: rustup update stable && rustup default stable
+
+      - name: Version from Cargo.toml (must match the tag)
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ("${{ github.event_name }}" -eq "push" -and "v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} does not match Cargo.toml version $v" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Tests
+        run: cargo test && cargo test --manifest-path setup/Cargo.toml
+
+      - name: Build app, styler, setup and portable files
+        shell: pwsh
+        run: ./tools/build.ps1 -Zip
+
+      # Code signing. DISABLED: it needs a SignPath organization. To turn it on, set the repository variable
+      # SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN, replace the two slugs, and uncomment both steps.
+      # They replace the two exes in dist\ with signed ones before the checksums below and the attestations in
+      # publish. Not signed in this step (CODE_SIGNING_POLICY.md says so): the islet.exe and islet_styler.dll
+      # inside the setup, and the islet.exe inside the zip, which build.ps1 packs before signing.
+      # - name: Upload unsigned exes for signing
+      #   id: unsigned
+      #   if: vars.SIGNPATH_ORGANIZATION_ID != ''
+      #   uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      #   with:
+      #     name: unsigned
+      #     path: dist/*.exe
+      # - name: Sign with SignPath
+      #   if: vars.SIGNPATH_ORGANIZATION_ID != ''
+      #   uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+      #   with:
+      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+      #     organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+      #     project-slug: PROJECT_SLUG
+      #     signing-policy-slug: SIGNING_POLICY_SLUG
+      #     github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      #     wait-for-completion: true
+      #     output-artifact-directory: dist
+
+      - name: Checksums
+        shell: pwsh
+        run: ./tools/build.ps1 -HashOnly
+
+      - name: Upload files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: islet-${{ steps.ver.outputs.version }}
+          path: dist/*
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: islet-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ needs.build.outputs.version }}"
+          $repo = "${{ github.repository }}"
+          $fence = '```'
+          $notes = @(
+            "## Downloads",
+            "",
+            "- **IsletSetup-$v.exe** installs Islet for your user account. Islet updates itself from it.",
+            "- **Islet-$v-portable.exe** is the same app as one file. Run it from any folder.",
+            "- **Islet-$v-portable.zip** holds the portable exe and the license.",
+            "",
+            "The files are not packed or obfuscated.",
+            "",
+            "## SHA-256",
+            "",
+            $fence
+          ) + (Get-Content dist/SHA256SUMS.txt) + @(
+            $fence,
+            "",
+            "## Verify a download",
+            "",
+            "Compare the hash with the list above, then check that GitHub built the file from this repository:",
+            "",
+            $fence,
+            "Get-FileHash .\IsletSetup-$v.exe -Algorithm SHA256",
+            "gh attestation verify .\IsletSetup-$v.exe --repo $repo",
+            $fence
+          )
+          Set-Content -Path notes.md -Value $notes -Encoding utf8
+          $tag = "${{ github.ref_name }}"
+          $files = (Get-ChildItem dist -File).FullName
+          # A maintainer may open a draft release for the tag first, so the release shows them as its author.
+          gh release view $tag --repo $repo *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag --repo $repo --clobber $files
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            gh release edit $tag --repo $repo --title "Islet $v" --notes-file notes.md --draft=false
+          } else {
+            gh release create $tag --repo $repo --title "Islet $v" --notes-file notes.md --generate-notes $files
+          }
+          if ($LASTEXITCODE -ne 0) { exit 1 }

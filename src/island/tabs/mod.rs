@@ -10,9 +10,21 @@
 //! `animating()`. Draw controls with `gfx::controls` (Slider, Toggle, Button, Segmented, TextInput, Tooltip);
 //! while a text field has focus, place the IME window with `ctx.island.ime_caret(field.caret_rect())`.
 
+pub mod agents;
+pub mod calls;
 pub mod camera;
+pub mod clipboard;
+pub mod controls;
+#[cfg(feature = "phone")]
+pub mod deck;
+pub mod files;
 pub mod launcher;
 pub mod music;
+pub mod notifications;
+mod panel_kit;
+pub mod update;
+pub mod web;
+pub mod widgets;
 
 pub use super::dnd::{DragData, DragKind};
 pub use crate::gfx::a11y::Access;
@@ -26,9 +38,21 @@ use crate::settings::Settings;
 
 pub fn all_tabs() -> Vec<Box<dyn Tab>> {
     vec![
+        // Contract order (ARCHITECTURE.md, card tab bar); the camera mirror button sits at the end of the row.
         Box::new(music::Music::default()),
+        Box::new(web::Web::default()),
+        Box::new(notifications::Notifications::default()),
+        Box::new(agents::AgentsTab::default()),
+        Box::new(files::Files::default()),
+        Box::new(clipboard::Clipboard::default()),
+        Box::new(widgets::Widgets::default()),
+        Box::new(controls::Controls::default()),
         Box::new(launcher::Launcher::default()),
+        #[cfg(feature = "phone")]
+        Box::new(deck::Deck::default()),
+        Box::new(calls::Calls::default()),
         Box::new(camera::CameraTab::default()),
+        Box::new(update::UpdateTab::default()),
         // more tabs: one line each
     ]
 }
@@ -60,6 +84,11 @@ pub trait Tab {
     fn draw_backdrop(&mut self, _c: &mut Canvas, _card: Rect, _alpha: f32) {}
     /// Return true when the tab needs a redraw (hover changed, value changed...).
     fn pointer(&mut self, _ctx: &mut Ctx, _p: Pointer) -> bool {
+        false
+    }
+    /// Right click at local (x, y). Return true when the tab handled it (showed its own menu); otherwise
+    /// the island shows its main menu.
+    fn context(&mut self, _ctx: &mut Ctx, _x: f32, _y: f32) -> bool {
         false
     }
     /// Wheel in notches (+ = away from user, already reversed if the user asked). Return true if consumed;

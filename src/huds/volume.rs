@@ -1,31 +1,22 @@
 //! Volume HUD: icon + level bar + percent, in the widened pill, whenever the default output volume changes
 //! and the card is closed (the open card has its own volume line).
+//!
+//! While it is on (and `huds.hide_windows_flyout`), the Windows volume pop-up is minimised so only ours shows,
+//! and restored when Islet quits or the option is turned off. Windows 10 hosts that pop-up in a
+//! `NativeHWNDHost` window with a `DirectUIHWND` child; it is created on the first volume key press, so it is
+//! looked up on volume changes until found. Builds without that window are left alone.
 
-use super::HudView;
+use super::view::Level;
 use crate::app::{Ctx, Feature};
 use crate::event::Event;
-use crate::gfx::{Canvas, Color, Font, Rect};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::w;
 
-pub struct VolumeHud;
-
-impl Feature for VolumeHud {
-    fn id(&self) -> &'static str {
-        "hud.volume"
-    }
-
-    fn on_event(&mut self, ctx: &mut Ctx, ev: &Event) {
-        if let Event::Volume { level, muted, initial: false } = *ev
-            && ctx.settings().huds.volume
-            && !ctx.island.is_open()
-        {
-            ctx.island.show_hud("volume", Box::new(VolumeView { level, muted }), 1500);
-        }
-    }
-}
-
-struct VolumeView {
-    level: f32,
-    muted: bool,
+#[derive(Default)]
+pub struct VolumeHud {
+    /// The Windows pop-up we minimised.
+    flyout: Option<HWND>,
 }
 
 pub fn glyph(level: f32, muted: bool) -> char {
@@ -37,24 +28,101 @@ pub fn glyph(level: f32, muted: bool) -> char {
     }
 }
 
-impl HudView for VolumeView {
-    fn width(&self) -> f32 {
-        320.0
+fn find_flyout() -> Option<HWND> {
+    let mut after = None;
+    unsafe {
+        while let Ok(h) = FindWindowExW(None, after, w!("NativeHWNDHost"), w!("")) {
+            if FindWindowExW(Some(h), None, w!("DirectUIHWND"), w!("")).is_ok() {
+                return Some(h);
+            }
+            after = Some(h);
+        }
+    }
+    None
+}
+
+/// After a crash (watchdog): gives back the Windows pop-up if it was left minimised. Only our hiding leaves it
+/// iconic, and restoring a hidden, non-minimised one would pop it up, hence the check.
+pub fn restore_after_crash() {
+    if let Some(h) = find_flyout()
+        && unsafe { IsIconic(h) }.as_bool()
+    {
+        unsafe {
+            let _ = ShowWindow(h, SW_RESTORE);
+        }
+    }
+}
+
+impl VolumeHud {
+    fn want_hidden(ctx: &Ctx) -> bool {
+        let s = ctx.settings();
+        s.huds.volume && s.huds.hide_windows_flyout && !s.runtime.safe_mode
     }
 
-    fn draw(&self, c: &mut Canvas, r: Rect, a: f32) {
-        let p = c.pal;
-        let pad = r.h / 2.0;
-        c.icon(glyph(self.level, self.muted), Rect::new(r.x + pad - 6.0, r.y, 28.0, r.h), 16.0, p.fg.alpha(a));
-        let pct = if self.muted { crate::i18n::t("hud.muted").to_string() } else { format!("{}", (self.level * 100.0).round()) };
-        let tw = 44.0;
-        c.text(&pct, Rect::new(r.r() - pad - tw + 6.0, r.y, tw, r.h), Font::mono(12.0).right(), p.fg2.alpha(a));
-        let (x0, x1, y) = (r.x + pad + 30.0, r.r() - pad - tw, r.cy());
-        c.fill_rrect(Rect::new(x0, y - 2.5, x1 - x0, 5.0), 2.5, p.fg3.alpha(a * 0.6));
-        let lvl = if self.muted { 0.0 } else { self.level.clamp(0.0, 1.0) };
-        let col = if p.accent == Color::WHITE { p.fg } else { p.accent };
-        if lvl > 0.0 {
-            c.fill_rrect(Rect::new(x0, y - 2.5, (x1 - x0) * lvl, 5.0), 2.5, col.alpha(a));
+    fn hide_flyout(&mut self) {
+        if self.flyout.is_some_and(|h| unsafe { IsWindow(Some(h)) }.as_bool()) {
+            return;
         }
+        self.flyout = find_flyout();
+        if let Some(h) = self.flyout {
+            unsafe {
+                let _ = ShowWindow(h, SW_MINIMIZE);
+            }
+            crate::log_info!("volume: Windows volume pop-up hidden");
+        }
+    }
+
+    fn restore_flyout(&mut self) {
+        if let Some(h) = self.flyout.take() {
+            unsafe {
+                let _ = ShowWindow(h, SW_RESTORE);
+            }
+            crate::log_info!("volume: Windows volume pop-up restored");
+        }
+    }
+}
+
+impl Feature for VolumeHud {
+    fn id(&self) -> &'static str {
+        "hud.volume"
+    }
+
+    fn init(&mut self, ctx: &mut Ctx) {
+        if Self::want_hidden(ctx) {
+            self.hide_flyout();
+        }
+    }
+
+    fn on_event(&mut self, ctx: &mut Ctx, ev: &Event) {
+        match ev {
+            &Event::Volume { level, muted, initial: false } => {
+                if Self::want_hidden(ctx) {
+                    self.hide_flyout();
+                }
+                if ctx.settings().huds.volume && !ctx.island.is_open() {
+                    let text = if muted { crate::i18n::t("hud.muted").to_string() } else { format!("{}", (level * 100.0).round()) };
+                    ctx.island.show_hud("volume", Box::new(Level { icon: glyph(level, muted), level, text, off: muted }), 1500);
+                }
+            }
+            Event::SettingsChanged(p) if crate::settings::touched(p, "huds") => {
+                if Self::want_hidden(ctx) {
+                    self.hide_flyout();
+                } else {
+                    self.restore_flyout();
+                }
+            }
+            // A new Explorer made a new pop-up window.
+            Event::ShellRestarted { .. } => {
+                self.flyout = None;
+                if Self::want_hidden(ctx) {
+                    self.hide_flyout();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn shutdown(&mut self, _ctx: &mut Ctx) {
+        self.restore_flyout();
     }
 }

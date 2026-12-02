@@ -8,15 +8,15 @@
 //! Performance budget: with no game in front and "show it everywhere" off, nothing of this runs: no window,
 //! no timer, no ETW session, no PDH query. While the strip shows, one 1 s timer samples the stats.
 //!
-//! Reminders over games: while a game hides the island, `Event::Notice` with an id starting with
-//! "reminder", "timer" or "focus" shows in the strip for its duration (features that want to reach a
-//! player emit that event next to `ctx.island.push_notice`).
+//! Reminders over games: while a game hides the island, a notice with an id starting with "reminder",
+//! "timer" or "focus" shows in the strip for its duration (the island re-emits every `push_notice` as
+//! `Event::Notice`).
 
 mod classify;
 mod etw;
 mod fmt;
 mod frames;
-mod perm;
+pub mod perm;
 mod stats;
 mod strip;
 
@@ -24,6 +24,7 @@ use crate::app::{self, Ctx, Feature, UiMsg};
 use crate::event::{Action, Event, Notice};
 use crate::gfx::{Canvas, material};
 use crate::i18n::t;
+use crate::island::fullscreen;
 use crate::island::shape::PILL_H;
 use crate::settings::{self, FullscreenGames, Settings, Shape, TimeFormat};
 use fmt::Kind;
@@ -40,6 +41,7 @@ const NOTICE_END: &str = "gaming.notice";
 struct Game {
     hwnd: isize,
     pid: u32,
+    exe: String,
 }
 
 #[derive(Default)]
@@ -64,13 +66,18 @@ fn over_game(n: &Notice) -> bool {
 impl Gaming {
     /// The island is hidden on the strip's monitor (a game in front that the island makes way for).
     fn island_away(&self, ctx: &Ctx) -> bool {
-        (self.game.is_some() && ctx.settings().island.fullscreen_games != FullscreenGames::Keep) || ctx.island.is_hidden()
+        self.games_mode(ctx.settings()).is_some_and(|m| m != FullscreenGames::Keep) || ctx.island.is_hidden()
+    }
+
+    /// What the game in front gets, with its per-app rule applied; None without a game.
+    fn games_mode(&self, s: &Settings) -> Option<FullscreenGames> {
+        self.game.as_ref().map(|g| fullscreen::games_mode(s, fullscreen::rule(s, &g.exe)))
     }
 
     /// The readouts show (a game in front with "FPS strip", or "show it everywhere").
     fn stats_wanted(&self, s: &Settings) -> bool {
         let g = &s.gaming;
-        g.gamer_overlay && any_item(s) && ((self.game.is_some() && s.island.fullscreen_games == FullscreenGames::Strip) || g.overlay_everywhere)
+        g.gamer_overlay && any_item(s) && (self.games_mode(s) == Some(FullscreenGames::Strip) || g.overlay_everywhere)
     }
 
     /// The window shows: readouts, or a reminder over a game.
@@ -281,11 +288,11 @@ impl Feature for Gaming {
 
     fn on_event(&mut self, ctx: &mut Ctx, ev: &Event) {
         match ev {
-            Event::GameFullscreen(true, _) => {
+            Event::GameFullscreen(true, exe) => {
                 let hwnd = unsafe { GetForegroundWindow() };
                 let mut pid = 0;
                 unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-                self.game = Some(Game { hwnd: hwnd.0 as isize, pid });
+                self.game = Some(Game { hwnd: hwnd.0 as isize, pid, exe: exe.clone() });
                 self.sync(ctx);
             }
             Event::GameFullscreen(false, _) => {
@@ -304,8 +311,10 @@ impl Feature for Gaming {
                 let any = |k: &str| settings::touched(paths, k);
                 if any("gaming") || any("island") || any("widgets") || any("appearance") || any("accessibility") {
                     self.sync_classifier(ctx.settings());
-                    if any("island.hide_from_captures") {
-                        self.strip = None; // re-created with the new capture affinity
+                    if any("island.hide_from_captures") && self.strip.take().is_some() {
+                        // Dropped with everything that runs for it; sync re-creates it with the new capture affinity.
+                        self.sampler = None;
+                        ctx.timers.kill(TICK);
                     }
                     if let Some(s) = &mut self.strip {
                         s.drawn.clear();

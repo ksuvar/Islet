@@ -1,0 +1,8 @@
+{
+  "h.windows_panels.hint": "Bazı antivirüs araçları Islet'in Windows panellerini biçimlendirme yöntemini işaretleyebilir. Diskte hiçbir şey değişmez.",
+  "styler.crash_heading": "Gezgin sürekli yeniden başlıyor",
+  "styler.crash_body": "Islet Windows panellerini biçimlendirirken Gezgin iki dakika içinde iki kez yeniden başladı. Biçimlendirme şimdilik kapalı ve paneller normale döndü.",
+  "styler.restart_explorer": "Gezgin'i yeniden başlat",
+  "styler.keep_off": "Biçimlendirmeyi kapalı tut",
+  "styler.safe_mode": "Islet'i güvenli modda yeniden başlat"
+}

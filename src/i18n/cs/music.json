@@ -1,0 +1,8 @@
+{
+  "music.position": "Pozice",
+  "music.palette": "Barvy alba",
+  "music.lyrics": "Text",
+  "music.lyrics_loading": "Hledám text…",
+  "music.lyrics_none": "K této skladbě není synchronizovaný text",
+  "music.lyrics_video": "Hudební klipy nemají texty"
+}

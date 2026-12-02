@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "Cho phép",
+  "s.gaming.fps_counter": "Bộ đếm FPS",
+  "s.gaming.fps_counter.hint": "Đếm khung hình cần quyền Windows một lần (nhóm Performance Log Users). Cho phép sẽ hỏi một lần và có hiệu lực sau khi bạn đăng xuất rồi đăng nhập lại.",
+  "gaming.notice.permission_title": "FPS cần cấp quyền một lần",
+  "gaming.notice.permission_body": "Mở Cài đặt > Chơi game và nhấn Cho phép cạnh Bộ đếm FPS.",
+  "gaming.notice.ready_title": "Bộ đếm FPS đã sẵn sàng",
+  "gaming.notice.ready_body": "Islet đã đọc được sự kiện khung hình của Windows.",
+  "gaming.notice.allowed_title": "Đã cho phép bộ đếm FPS",
+  "gaming.notice.allowed_body": "Đăng xuất khỏi Windows rồi đăng nhập lại một lần; sau đó dải sẽ đếm khung hình.",
+  "gaming.notice.failed_title": "Chưa thêm được quyền",
+  "gaming.notice.failed_body": "Không có gì thay đổi. Bạn có thể thử lại trong Cài đặt > Chơi game."
+}

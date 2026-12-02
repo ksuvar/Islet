@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "ОЗП",
+  "gaming.allow": "Дозволити",
+  "s.gaming.fps_counter": "Лічильник FPS",
+  "s.gaming.fps_counter.hint": "Для підрахунку кадрів потрібен одноразовий дозвіл Windows (група «Користувачі журналів продуктивності»). «Дозволити» питає один раз і діє після виходу й повторного входу.",
+  "gaming.notice.permission_title": "Для FPS потрібен одноразовий дозвіл",
+  "gaming.notice.permission_body": "Відкрийте Налаштування > Ігри й натисніть «Дозволити» біля лічильника FPS.",
+  "gaming.notice.ready_title": "Лічильник FPS готовий",
+  "gaming.notice.ready_body": "Islet уже може читати події кадрів Windows.",
+  "gaming.notice.allowed_title": "Лічильник FPS дозволено",
+  "gaming.notice.allowed_body": "Вийдіть із Windows і ввійдіть знову; після цього смужка рахуватиме кадри.",
+  "gaming.notice.failed_title": "Дозвіл не додано",
+  "gaming.notice.failed_body": "Нічого не змінилося. Спробуйте знову в Налаштування > Ігри."
+}

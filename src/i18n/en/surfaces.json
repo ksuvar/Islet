@@ -1,0 +1,4 @@
+{
+  "s.appearance.oled_auto_dim_min.hint": "Dims the island after this many minutes without mouse or keyboard input.",
+  "s.island.glass_in_captures.hint": "Glass and Acrylic then show a plain tinted look, because the island can't see past itself in a capture."
+}

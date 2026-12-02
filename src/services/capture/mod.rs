@@ -40,7 +40,7 @@ const T_EXPORT: &str = "capture.export_tick";
 /// Lets the card finish closing before the screen is captured.
 const CLOSE_MS: u32 = 350;
 /// Privacy dot colour for screen capture (purple).
-pub const SCREEN_DOT: Color = Color::rgb(0xA259FF);
+pub const SCREEN_DOT: Color = crate::huds::privacy::PURPLE;
 const REC_RED: Color = Color::rgb(0xFF453A);
 
 #[derive(Default)]
@@ -288,6 +288,8 @@ impl Feature for Capture {
                 }
                 _ => {}
             },
+            // A game may have come to the front during the close delay.
+            Event::Timer(T_SHOT) if self.blocked(ctx) => self.shot_finished(ctx),
             Event::Timer(T_SHOT) => self.shoot(ctx),
             Event::Timer(T_SNIP) => apps::launch("ms-screenclip:"),
             Event::Timer(T_REC) => ctx.request_frame(),
@@ -320,6 +322,11 @@ impl Feature for Capture {
                 crate::app::schedule_trim(ctx, 3000);
             }
             Event::Custom("capture.export", Value::String(p)) => self.track_export(ctx, PathBuf::from(p)),
+            Event::Custom(exports::REARM, _) => {
+                if let Some(w) = &self.watcher {
+                    w.rearm();
+                }
+            }
             Event::Custom("capture.colour_app", Value::String(exe)) => {
                 let now = Instant::now();
                 self.warned.retain(|(_, at)| now.duration_since(*at) < Duration::from_secs(3600));

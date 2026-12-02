@@ -32,12 +32,14 @@ pub struct Bar {
     registered: bool,
     /// Item hit rects (bar-local DIPs) from the last draw, with the item index.
     pub hits: Vec<(Rect, usize)>,
+    /// `WDA_EXCLUDEFROMCAPTURE` is set (the material paints a live capture of what is under the bar).
+    excluded: bool,
 }
 
 impl Bar {
     pub fn new(gpu: &Gpu, mon: RECT, h_px: i32) -> Result<Self> {
         let win = Window::new(gpu, Opts { owner: OWNER, topmost: true, click_through: false, parent: None })?;
-        let mut b = Bar { win, mon, h_px, registered: false, hits: Vec::new() };
+        let mut b = Bar { win, mon, h_px, registered: false, hits: Vec::new(), excluded: false };
         b.show(true)?;
         Ok(b)
     }
@@ -82,6 +84,13 @@ impl Bar {
     }
 
     pub fn draw(&mut self, gpu: &Gpu, material: &mut dyn Material, app: &str, items: &[(bool, &'static str, Box<dyn BarItem>)]) -> Result<()> {
+        if material.exclude_from_capture() != self.excluded {
+            self.excluded = !self.excluded;
+            use windows::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE};
+            unsafe {
+                let _ = SetWindowDisplayAffinity(self.win.hwnd, if self.excluded { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE });
+            }
+        }
         let k = self.win.scale();
         let mon = self.mon;
         let (w, h) = ((self.mon.right - self.mon.left) as f32 / k, self.h_px as f32 / k);

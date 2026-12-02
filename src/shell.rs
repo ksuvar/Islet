@@ -148,29 +148,84 @@ fn theme_menus() {
     }
 }
 
-/// The tray / island context menu: Settings, Show|Hide, Quit.
-pub fn main_menu(owner: HWND, hidden: bool) -> Option<crate::event::Action> {
+/// Switches in the tray menu: (menu id, label key, bool setting path). Clicking one flips the setting.
+const MENU_TOGGLES: [(u32, &str, &str); 5] = [
+    (20, "menu.run_at_startup", "general.run_at_startup"),
+    (21, "menu.slim_strip", "general.slim_strip"),
+    (22, "menu.hide_fullscreen", "gaming.hide_in_fullscreen"),
+    (23, "menu.gamer_overlay", "gaming.gamer_overlay"),
+    (24, "menu.volume_hud", "huds.volume"),
+];
+
+/// The tray / island context menu: quick actions, switches, getting started, Settings, Show|Hide, Uninstall, Quit.
+/// Every item becomes an `Action` on the bus (switches: `Ipc("tray.toggle", path)`, see `services::actions`).
+pub fn main_menu(owner: HWND, hidden: bool, s: &crate::settings::Settings) -> Option<crate::event::Action> {
     use crate::event::Action;
-    let items = [(1, t("menu.settings")), (2, t(if hidden { "menu.show" } else { "menu.hide" })), (0, ""), (3, t("menu.quit"))];
-    match popup_menu(owner, &items) {
+    let on = |path: &str| s.get_path(path) == Some(serde_json::Value::Bool(true));
+    let power = t("menu.power_mode").replace("{mode}", &crate::services::power_mode::current_name());
+    let mut items: Vec<(u32, &str, bool)> = vec![
+        (10, t("menu.new_reminder"), false),
+        (11, t("menu.focus_timer"), false),
+        (12, t("menu.audio_output"), false),
+        (13, &power, false),
+        (14, t("menu.connect_obs"), false),
+        (0, "", false),
+    ];
+    items.extend(MENU_TOGGLES.iter().map(|(id, label, path)| (*id, t(label), on(path))));
+    items.extend([
+        (0, "", false),
+        (30, t("menu.getting_started"), false),
+        (31, t("menu.tour"), false),
+        (0, "", false),
+        (40, t("links.star"), false),
+        (41, t("links.sponsor"), false),
+        (42, t("links.coffee"), false),
+        (0, "", false),
+        (1, t("menu.settings"), false),
+        (2, t(if hidden { "menu.show" } else { "menu.hide" }), false),
+        (0, "", false),
+        (4, t("uninstall.menu"), false),
+        (3, t("menu.quit"), false),
+    ]);
+    let ipc = |name: &str, arg: serde_json::Value| Some(Action::Ipc(name.into(), arg));
+    match popup_menu_checked(owner, &items) {
         1 => Some(Action::OpenSettings),
         2 => Some(Action::ToggleHidden),
         3 => Some(Action::Quit),
-        _ => None,
+        4 => ipc("uninstall", serde_json::Value::Null),
+        10 => Some(Action::NewReminder),
+        11 => Some(Action::TimerToggle),
+        12 => Some(Action::NextAudioOutput),
+        13 => Some(Action::PowerMode),
+        14 => ipc("tray.connect_obs", serde_json::Value::Null),
+        30 => ipc("tray.welcome", serde_json::Value::Null),
+        31 => ipc("tray.tour", serde_json::Value::Null),
+        id @ 40..=42 => {
+            crate::links::open(["star", "sponsor", "coffee"][(id - 40) as usize]);
+            None
+        }
+        id => MENU_TOGGLES.iter().find(|m| m.0 == id).and_then(|m| ipc("tray.toggle", m.2.into())),
     }
 }
 
 /// Shows a popup menu at the cursor; returns the chosen id (0 = dismissed). Items with id 0 are separators.
+#[allow(dead_code)] // shared API for feature menus
 pub fn popup_menu(owner: HWND, items: &[(u32, &str)]) -> u32 {
+    popup_menu_checked(owner, &items.iter().map(|(id, l)| (*id, *l, false)).collect::<Vec<_>>())
+}
+
+/// `popup_menu` with a check mark on items whose flag is true.
+pub fn popup_menu_checked(owner: HWND, items: &[(u32, &str, bool)]) -> u32 {
     theme_menus();
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return 0 };
-        for (id, label) in items {
+        for (id, label, checked) in items {
             if *id == 0 {
                 let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
             } else {
                 let l = w16(label);
-                let _ = AppendMenuW(menu, MF_STRING, *id as usize, PCWSTR(l.as_ptr()));
+                let flags = if *checked { MF_STRING | MF_CHECKED } else { MF_STRING };
+                let _ = AppendMenuW(menu, flags, *id as usize, PCWSTR(l.as_ptr()));
             }
         }
         let mut p = POINT::default();

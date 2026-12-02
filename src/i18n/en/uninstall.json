@@ -1,0 +1,16 @@
+{
+  "uninstall.menu": "Uninstall Islet…",
+  "uninstall.heading": "Uninstall Islet?",
+  "uninstall.body_installed": "Islet closes, puts Windows back the way it was and removes its files, shortcuts and startup entry.",
+  "uninstall.body_portable": "Islet closes, puts Windows back the way it was and deletes its files in {dir}.",
+  "uninstall.delete_settings": "Also delete my settings",
+  "uninstall.button": "Uninstall",
+  "uninstall.settings_button": "Uninstall Islet",
+  "uninstall.row": "Remove Islet from this PC",
+  "uninstall.row.hint": "Islet restores Windows and removes everything it added. You choose whether to keep your settings.",
+  "uninstall.failed": "Could not start the uninstaller",
+  "uninstall.failed_body": "Remove Islet from Settings > Apps instead.",
+  "uninstall.body_shared": "Your settings stay, because the installed Islet uses them too.",
+  "uninstall.manual": "Delete Islet by hand",
+  "uninstall.manual_body": "Islet could not remove its own files. Quit Islet, then delete it from {dir}."
+}

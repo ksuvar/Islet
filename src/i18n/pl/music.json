@@ -1,0 +1,8 @@
+{
+  "music.position": "Pozycja",
+  "music.palette": "Kolory albumu",
+  "music.lyrics": "Tekst",
+  "music.lyrics_loading": "Szukam tekstu…",
+  "music.lyrics_none": "Brak zsynchronizowanego tekstu dla tego utworu",
+  "music.lyrics_video": "Brak tekstów dla teledysków"
+}

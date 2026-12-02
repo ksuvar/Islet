@@ -1,0 +1,9 @@
+{
+  "s.wallpaper.pick": "Choose a video",
+  "s.wallpaper.pick.hint": "MP4, MOV, MKV, WebM, WMV or AVI. Plays muted behind the desktop icons on every screen.",
+  "wallpaper.browse": "Browse…",
+  "wallpaper.filter": "Videos",
+  "wallpaper.dialog_title": "Choose a video for the live wallpaper",
+  "wallpaper.notice.failed_title": "Live wallpaper can't play this video",
+  "wallpaper.notice.failed_body": "Your normal wallpaper is back. Pick another file in Settings, Wallpaper."
+}

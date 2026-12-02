@@ -1,0 +1,8 @@
+{
+  "music.position": "Positie",
+  "music.palette": "Albumkleuren",
+  "music.lyrics": "Songtekst",
+  "music.lyrics_loading": "Songtekst zoeken…",
+  "music.lyrics_none": "Geen gesynchroniseerde songtekst voor dit nummer",
+  "music.lyrics_video": "Geen songteksten voor muziekvideo's"
+}

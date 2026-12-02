@@ -35,7 +35,7 @@ use crate::gfx::a11y::{self, Access, Role};
 use crate::gfx::draw::Edge;
 use crate::gfx::material::{self, Backdrop, Material};
 use crate::gfx::{Canvas, Color, Font, Gpu, Rect, Surface};
-use crate::huds::HudView;
+use crate::huds::{HudView, PrivacyDot, privacy as dot};
 use crate::services::audio;
 use crate::settings::{self, FloatingBehaviour, LayoutMode, OpenOn, Settings};
 use crate::trace;
@@ -59,6 +59,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
 const CLASS: PCWSTR = w!("Islet.Island");
+/// `Event::Custom` sent after the island re-checked the foreground window (focus, minimize, move, maximize).
+pub const SHELL_CHANGED: &str = "shell.changed";
 const T_OPEN: &str = "island.open";
 const T_WATCH: &str = "island.watch";
 const T_HUD: &str = "island.hud";
@@ -88,6 +90,7 @@ pub(crate) enum Cmd {
     DragOut(Vec<PathBuf>),
     BarItem(&'static str, bool, Option<Box<dyn BarItem>>),
     ImeCaret(Rect),
+    Dot(Option<PrivacyDot>),
 }
 
 /// What features get in `ctx.island`: a command queue plus a read-only snapshot.
@@ -98,11 +101,13 @@ pub struct IslandHandle {
     hidden: bool,
     tab: &'static str,
     card: Option<(RECT, HWND)>,
+    anchor: Option<RECT>,
 }
 
 #[allow(dead_code)] // the feature-facing API; not every call has a caller in the foundation
 impl IslandHandle {
     pub fn push_notice(&mut self, n: Notice) {
+        tabs::notifications::record(&n);
         self.cmds.push(Cmd::Notice(n));
     }
     /// Shows (or refreshes, same id) a HUD for `ms` milliseconds.
@@ -154,6 +159,10 @@ impl IslandHandle {
     pub fn ime_caret(&mut self, caret: Rect) {
         self.cmds.push(Cmd::ImeCaret(caret));
     }
+    /// The privacy dot (mic / camera / screen in use) on the resting pill and left of the tabs; None hides it.
+    pub fn set_privacy_dot(&mut self, d: Option<PrivacyDot>) {
+        self.cmds.push(Cmd::Dot(d));
+    }
     /// A card is open (or opening) on some monitor.
     pub fn is_open(&self) -> bool {
         self.open
@@ -167,6 +176,11 @@ impl IslandHandle {
     /// Screen rect (physical px) of the open card as last drawn; anchor popups with `window::popup_rect`.
     pub fn card_rect(&self) -> Option<RECT> {
         self.card.map(|c| c.0)
+    }
+    /// Screen rect (physical px) of the open card, else of the main monitor's pill or strip, as last drawn;
+    /// None while the island is hidden or only shows the fullscreen handle.
+    pub fn anchor_rect(&self) -> Option<RECT> {
+        if self.hidden { None } else { self.anchor }
     }
     /// The open card's window (owner for feature popups, `window::Opts::parent`).
     pub fn card_hwnd(&self) -> Option<HWND> {
@@ -258,6 +272,8 @@ pub struct Island {
     bar_items: Vec<(bool, &'static str, Box<dyn BarItem>)>,
     /// (image path, display name) of the focused app, for the Bar.
     app_name: (String, String),
+    dot: Option<PrivacyDot>,
+    dot_hover: bool,
 }
 
 unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -362,6 +378,8 @@ impl Island {
             bar_shown: false,
             bar_items: Vec::new(),
             app_name: Default::default(),
+            dot: None,
+            dot_hover: false,
         };
         me.refresh_tabs(s);
         let last = s.island.last_tab.clone();
@@ -461,7 +479,7 @@ impl Island {
             });
             crate::log_info!("island: window on {name} {}x{} primary={primary}", mon.right - mon.left, mon.bottom - mon.top);
         }
-        let hide = ctx.settings().island.hide_from_captures;
+        let hide = ctx.settings().island.hide_from_captures || self.material.exclude_from_capture();
         for i in 0..self.wins.len() {
             self.layout(i)?;
             unsafe {
@@ -876,11 +894,13 @@ impl Island {
                 }
                 self.sample(ctx, false, "up");
             }
-            Input::RUp(..) => {
+            Input::RUp(x, y) => {
                 if self.wins[i].open {
                     // The menu makes the hidden message window foreground; hand it back to the user's app.
                     let prev = unsafe { GetForegroundWindow() };
-                    let a = crate::shell::main_menu(ctx.hwnd, self.hidden);
+                    let (lx, ly) = self.card_local(i, surf_pt(&self.wins[i], x, y));
+                    let tab_menu = ly >= TABBAR_H && self.tabs.get_mut(self.tab).is_some_and(|t| t.context(ctx, lx, ly));
+                    let a = if tab_menu { None } else { crate::shell::main_menu(ctx.hwnd, self.hidden, ctx.settings()) };
                     unsafe {
                         if GetForegroundWindow() == ctx.hwnd && prev != ctx.hwnd && IsWindow(Some(prev)).as_bool() {
                             let _ = SetForegroundWindow(prev);
@@ -1001,6 +1021,11 @@ impl Island {
             self.tab_hover = hit;
             ctx.request_frame();
         }
+        let dh = in_bar && self.dot.is_some() && dot::CARD_DOT.contains(lx, ly);
+        if dh != self.dot_hover {
+            self.dot_hover = dh;
+            ctx.request_frame();
+        }
         if kind == PointerKind::Up && in_bar {
             match hit {
                 Some(GEAR) => ctx.emit(Event::Action(Action::OpenSettings)),
@@ -1062,6 +1087,8 @@ impl Island {
             self.sync_material();
         }
         self.sync_bar(ctx, false);
+        // Windows moved, (un)maximized or came to the front: desktop widgets check what still sees the desktop.
+        ctx.emit(Event::Custom(SHELL_CHANGED, serde_json::Value::Null));
     }
 
     /// Applies visibility (user "hide" + per-monitor mode) to window `i`.
@@ -1214,7 +1241,7 @@ impl Island {
                     if let Err(e) = r {
                         crate::log_warn!("island: relayout failed: {e}");
                     }
-                    let hide = s.island.hide_from_captures;
+                    let hide = s.island.hide_from_captures || self.material.exclude_from_capture();
                     for w in &self.wins {
                         unsafe {
                             let _ = SetWindowDisplayAffinity(w.hwnd, if hide { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE });
@@ -1286,6 +1313,8 @@ impl Island {
         for c in cmds {
             match c {
                 Cmd::Notice(n) => {
+                    // Features that show notices elsewhere (the gamer strip while a game hides us) see each one.
+                    ctx.emit(Event::Notice(n.clone()));
                     if self.notice.as_ref().is_some_and(|x| !n.id.is_empty() && x.id == n.id) {
                         self.notice = Some(n);
                         ctx.request_frame();
@@ -1363,6 +1392,10 @@ impl Island {
                     let (x, y) = px(r.x, r.b());
                     window::set_ime_pos(w.hwnd, x, y);
                 }
+                Cmd::Dot(d) => {
+                    self.dot = d;
+                    ctx.request_frame();
+                }
                 Cmd::BarItem(id, left, item) => {
                     self.bar_items.retain(|(_, i, _)| *i != id);
                     if let Some(it) = item {
@@ -1391,6 +1424,7 @@ impl Island {
             }
         }
         ctx.island.card = None;
+        ctx.island.anchor = None;
         for i in 0..self.wins.len() {
             let (st, tw, th) = self.target(&self.wins[i]);
             let old = self.wins[i].state;
@@ -1410,6 +1444,7 @@ impl Island {
                     self.tabs[self.tab].shown(ctx, false);
                 }
             }
+            let anchors = self.visible(i) && matches!(self.wins[i].mode, Mode::Normal | Mode::Slim);
             let cfg = &self.cfg;
             let w = &mut self.wins[i];
             let springs = |w: &Win| [w.w.value, w.h.value, w.r.value, w.card.value, w.fade.value, w.top.value];
@@ -1441,6 +1476,9 @@ impl Island {
             w.home = if w.away { px(cfg.window_area(base.offset(0.0, flush), w.surf)) } else { rect };
             if w.open {
                 ctx.island.card = Some((px(body), w.hwnd));
+            }
+            if anchors && (w.open || (w.primary && ctx.island.anchor.is_none())) {
+                ctx.island.anchor = Some(px(body));
             }
             if rect != w.rect && self.visible(i) {
                 // About to appear or grow under the pointer: go click-through first (see module doc).
@@ -1525,7 +1563,7 @@ impl Island {
             self.tabbar().into_iter().map(|(t, r)| (t, r, if t == GEAR { '\u{E713}' } else { self.tabs[t].icon() })).collect();
         let (cw, ch) = self.card_content_size();
         let small_dims = self.dims(self.wins[i].small);
-        let Island { wins, tabs, tab, acts, hud, notice, material, cfg, tab_hover, .. } = self;
+        let Island { wins, tabs, tab, acts, hud, notice, material, cfg, tab_hover, dot: pdot, dot_hover, .. } = self;
         let w = &mut wins[i];
         let (radius, card, fade, small) = (w.r.value, w.card.value, w.fade.value, w.small);
         let (monitor, screen_origin, k) = (w.mon, w.origin, w.k);
@@ -1582,6 +1620,9 @@ impl Island {
                             } else if let Some(badge) = safe {
                                 c.text(badge, r, Font::ui(12.0).semibold().center(), c.pal.fg2.alpha(sa));
                             }
+                            if let Some(d) = pdot {
+                                dot::draw_pill(c, r, d, sa);
+                            }
                         }
                     }
                 }
@@ -1607,7 +1648,8 @@ impl Island {
                     if let (Some(badge), Some((_, first, _))) = (safe, tabbar.first())
                         && first.x >= 76.0
                     {
-                        c.text(badge, Rect::new(14.0, first.y, first.x - 22.0, first.h), Font::ui(11.0).semibold(), p.accent.alpha(ca));
+                        let x = if pdot.is_some() { 30.0 } else { 14.0 };
+                        c.text(badge, Rect::new(x, first.y, first.x - x - 8.0, first.h), Font::ui(11.0).semibold(), p.accent.alpha(ca));
                     }
                     // Separator before the gear.
                     if let Some((_, g, _)) = tabbar.last() {
@@ -1615,6 +1657,9 @@ impl Island {
                     }
                     let (tw, th) = tb.size();
                     tb.draw(c, Rect::new((cw - tw) / 2.0, TABBAR_H, tw, th), ca);
+                    if let Some(d) = pdot {
+                        dot::draw_card(c, d, *dot_hover, ca);
+                    }
                     c.reset_transform();
                 }
             });

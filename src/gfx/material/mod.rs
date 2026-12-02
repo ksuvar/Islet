@@ -4,17 +4,28 @@
 //! `REGISTRY` (the `appearance.surface` values it serves + its constructor). The island never matches on
 //! materials: it hands each one a [`Backdrop`] (shape geometry, monitor, screen mapping, time, pointer) and the
 //! material paints everything under the content, including any live backdrop (capture, blur, refraction).
-//! - `solid.rs`: Black, Graphite, Pure white, Acrylic look and the tinted themes.
-//! - `oled.rs`: Pure black / OLED black (no grey fills, dimmed text, pixel shift against burn-in).
-//! - `glass.rs`: Glass (code name LiquidGlass). Placeholder look until backdrop capture lands; it must pause
-//!   capture when `set_paused(true)` (island hidden, a game in front: anti-cheat rules).
+//! - `solid.rs`: Black, Graphite, Pure white, the flat Acrylic look and the tinted themes.
+//! - `oled.rs`: Pure black / OLED black (no grey fills, dimmed text, pixel shift, optional auto-dim).
+//! - `glass.rs`: Glass (code name LiquidGlass) and Acrylic over a live, blurred backdrop (`capture.rs`); capture
+//!   pauses on `set_paused(true)` (island hidden, a game in front: anti-cheat rules).
+//! - `color.rs`: contrast math and the Windows accent; `live.rs`: the `surfaces` feature (frame wake-ups for
+//!   live backdrops, OLED auto-dim timer).
 //!
-//! A material that animates (pointer-following highlight, live backdrop) returns true from `animating()`; the
-//! frame scheduler then keeps drawing while the island is visible.
+//! A material that animates (pointer-following highlight) returns true from `animating()` while it moves; live
+//! backdrops ask for frames only when Windows delivers a new one. A window that paints a material with
+//! `exclude_from_capture()` must keep `WDA_EXCLUDEFROMCAPTURE` on (else the backdrop would capture itself).
 
+mod capture;
+mod color;
 mod glass;
+mod live;
+pub(crate) use live::idle_ms;
 mod oled;
 mod solid;
+
+use color::readable;
+pub use color::windows_accent;
+pub use live::Surfaces;
 
 use super::draw::{Canvas, Color, Rect};
 use crate::settings::{Font, Settings, Surface, Tri};
@@ -64,6 +75,10 @@ pub struct Backdrop<'a> {
 pub trait Material {
     fn kind(&self) -> Surface;
     fn palette(&self) -> Palette;
+    /// The body's resting fill as one opaque colour (the settings window's open animation starts from it).
+    fn fill(&self) -> Color {
+        Color::BLACK
+    }
     /// Paints the body: backdrop (if any), fill and rim. Content is drawn on top afterwards.
     fn paint(&mut self, c: &mut Canvas, b: &Backdrop);
     /// True while the material itself needs frames (moving highlight, live backdrop).
@@ -79,15 +94,20 @@ pub trait Material {
     }
     /// Stop (true) / allow (false) live work such as screen capture: the island is hidden or a game is in front.
     fn set_paused(&mut self, _paused: bool) {}
+    /// The windows showing this material must be excluded from screen capture (`WDA_EXCLUDEFROMCAPTURE`):
+    /// it paints a live capture of what is under them.
+    fn exclude_from_capture(&self) -> bool {
+        false
+    }
 }
 
 type Make = fn(&Settings, Surface) -> Box<dyn Material>;
 
 /// One line per material: the `appearance.surface` values it serves and its constructor.
 const REGISTRY: &[(&[Surface], Make)] = &[
-    (&[Surface::Black, Surface::Graphite, Surface::PureWhite, Surface::Acrylic, Surface::Rose, Surface::Lavender, Surface::Peach, Surface::Sakura, Surface::CandyGlass], solid::make),
+    (&[Surface::Black, Surface::Graphite, Surface::PureWhite, Surface::Rose, Surface::Lavender, Surface::Peach, Surface::Sakura, Surface::CandyGlass], solid::make),
     (&[Surface::PureBlack], oled::make),
-    (&[Surface::LiquidGlass], glass::make),
+    (&[Surface::LiquidGlass, Surface::Acrylic], glass::make),
 ];
 
 /// The material for `appearance.surface`. Safe mode never uses Glass (no capture): Black instead.
@@ -111,9 +131,15 @@ pub fn ui_font(f: Font) -> &'static str {
     }
 }
 
-/// appearance.accent, or white when unset/invalid.
+/// The accent the user picked (`appearance.accent` = "#RRGGBB"); `None` = follow Windows ("system").
+pub fn user_accent(s: &Settings) -> Option<Color> {
+    Color::parse(&s.appearance.accent)
+}
+
+/// The accent for a dark material: the user's, else the Windows accent in its dark-mode shade, else white;
+/// lifted just enough to stay readable on black.
 pub fn accent(s: &Settings) -> Color {
-    Color::parse(&s.appearance.accent).unwrap_or(Color::WHITE)
+    readable(user_accent(s).or_else(|| color::windows_accent(false)).unwrap_or(Color::WHITE), Color::BLACK, 4.5)
 }
 
 /// The palette of every dark material (white text), honouring "higher contrast".
@@ -149,6 +175,23 @@ pub fn high_contrast(s: &Settings) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resting_fill_follows_the_surface() {
+        let fill = |k: Surface| {
+            let mut s = Settings::default();
+            s.appearance.surface = k;
+            make(&s).fill()
+        };
+        assert_eq!(fill(Surface::Black), Color::BLACK);
+        assert_eq!(fill(Surface::PureBlack), Color::BLACK);
+        assert_eq!(fill(Surface::PureWhite), Color::WHITE);
+        // Tinted themes start from their own colour, glass from its flat look; all opaque.
+        for k in [Surface::Rose, Surface::Lavender, Surface::LiquidGlass, Surface::Acrylic] {
+            let c = fill(k);
+            assert!(c != Color::BLACK && c.a == 1.0, "{k:?} {c:?}");
+        }
+    }
 
     #[test]
     fn registry_covers_every_surface() {

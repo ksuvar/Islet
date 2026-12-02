@@ -1,0 +1,19 @@
+{
+  "tb.pin": "Görev çubuğuna sabitle",
+  "tb.unpin": "Görev çubuğundan kaldır",
+  "tb.new_window": "Yeni pencere",
+  "tb.close": "Pencereyi kapat",
+  "tb.close_all": "Tüm pencereleri kapat",
+  "tb.settings": "Görev çubuğu ayarları",
+  "start.search": "Uygulama aramak için yazın",
+  "start.pinned": "Sabitlenmiş",
+  "start.all": "Tüm uygulamalar",
+  "start.none": "Eşleşen uygulama yok",
+  "start.power": "Güç",
+  "start.lock": "Kilitle",
+  "start.sleep": "Uyku",
+  "start.sign_out": "Oturumu kapat",
+  "start.restart": "Yeniden başlat",
+  "start.shut_down": "Kapat",
+  "start.open": "Aç"
+}

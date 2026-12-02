@@ -1,5 +1,7 @@
 // Settings page "keys" (sidebar order is fixed in settings_ui/mod.rs). Rows: see controls.js.
 Islet.page("keys", (ui) => [
+  ui.head("hotkeys"),
+  ui.note("ui.safe_mode_keys", { when: () => Islet.meta().safe_mode }),
   ui.hotkey("keys.toggle_card"),
   ui.hotkey("keys.play_pause"),
   ui.hotkey("keys.timer"),
@@ -15,5 +17,6 @@ Islet.page("keys", (ui) => [
   ui.hotkey("keys.new_reminder"),
   ui.hotkey("keys.stream_chat"),
   ui.hotkey("keys.mirror"),
-  ui.list("keys.launcher"),
+  ui.head("launcher_keys"),
+  [0, 1, 2, 3, 4, 5].map((i) => ui.hotkey("keys.launcher", { index: i })),
 ]);

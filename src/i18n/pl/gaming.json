@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "Zezwól",
+  "s.gaming.fps_counter": "Licznik FPS",
+  "s.gaming.fps_counter.hint": "Liczenie klatek wymaga jednorazowego uprawnienia Windows (grupa Użytkownicy dzienników wydajności). Zezwól pyta raz, a zmiana działa po wylogowaniu i ponownym zalogowaniu.",
+  "gaming.notice.permission_title": "FPS wymaga jednorazowego uprawnienia",
+  "gaming.notice.permission_body": "Otwórz Ustawienia > Gry i kliknij Zezwól obok pozycji Licznik FPS.",
+  "gaming.notice.ready_title": "Licznik FPS jest gotowy",
+  "gaming.notice.ready_body": "Islet już może odczytywać zdarzenia klatek Windows.",
+  "gaming.notice.allowed_title": "Licznik FPS dozwolony",
+  "gaming.notice.allowed_body": "Wyloguj się z Windows i zaloguj ponownie; potem pasek będzie liczył klatki.",
+  "gaming.notice.failed_title": "Nie dodano uprawnienia",
+  "gaming.notice.failed_body": "Nic się nie zmieniło. Możesz spróbować ponownie w Ustawienia > Gry."
+}

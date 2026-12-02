@@ -53,8 +53,9 @@ pub enum Cmd {
 
 pub fn control(c: Cmd) {
     call::<Media>(ID, move |m| {
-        if let Some(mgr) = &m.mgr
-            && let Err(e) = exec(mgr, c)
+        // The session the card shows, not the Windows current one (the source filter may differ).
+        if let Some(s) = m.mgr.as_ref().and_then(|mgr| pick(mgr, &m.filter))
+            && let Err(e) = exec(&s, c)
         {
             crate::log_warn!("media: {c:?} failed: {e}");
         }
@@ -229,8 +230,7 @@ impl Media {
     }
 }
 
-fn exec(mgr: &Manager, c: Cmd) -> Result<()> {
-    let s = mgr.GetCurrentSession()?;
+fn exec(s: &Session, c: Cmd) -> Result<()> {
     let _ = match c {
         Cmd::PlayPause => wait(s.TryTogglePlayPauseAsync()?)?,
         Cmd::Next => wait(s.TrySkipNextAsync()?)?,

@@ -8,17 +8,21 @@
 </head>
 <body>
 <nav id="nav">
-  <div class="brand"><span class="pill"></span><span id="brand">Islet</span></div>
-  <input id="search" type="search" autocomplete="off" spellcheck="false">
+  <div class="brand"><span class="logo" aria-hidden="true"></span><span id="brand">Islet</span><span id="ver" class="ver"></span></div>
+  <div class="searchbox"><input id="search" type="search" autocomplete="off" spellcheck="false"><span class="icon" aria-hidden="true">&#xE721;</span></div>
   <div id="pages" role="tablist" aria-orientation="vertical"></div>
 </nav>
 <main id="main">
-  <div id="banner" class="banner" hidden></div>
-  <h1 id="title"></h1>
-  <div id="rows"></div>
+  <header class="page-top"><div class="page-inner">
+    <div id="banner" class="banner" role="alert" hidden></div>
+    <div class="page-head"><h1 id="title"></h1></div>
+    <div id="preview" hidden></div>
+  </div></header>
+  <div id="scroll"><div class="page-inner"><div id="rows" role="tabpanel"></div></div></div>
 </main>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="controls.js"></script>
+<script src="preview.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

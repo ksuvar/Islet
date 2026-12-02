@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "अनुमति दें",
+  "s.gaming.fps_counter": "FPS काउंटर",
+  "s.gaming.fps_counter.hint": "फ़्रेम गिनने के लिए Windows की एक बार की अनुमति चाहिए (Performance Log Users समूह)। अनुमति दें एक बार पूछता है और साइन आउट करके फिर साइन इन करने के बाद लागू होता है।",
+  "gaming.notice.permission_title": "FPS के लिए एक बार की अनुमति चाहिए",
+  "gaming.notice.permission_body": "सेटिंग्स > गेमिंग खोलें और FPS काउंटर के पास अनुमति दें दबाएँ।",
+  "gaming.notice.ready_title": "FPS काउंटर तैयार है",
+  "gaming.notice.ready_body": "Islet पहले से Windows की फ़्रेम घटनाएँ पढ़ सकता है।",
+  "gaming.notice.allowed_title": "FPS काउंटर की अनुमति मिली",
+  "gaming.notice.allowed_body": "एक बार Windows से साइन आउट करके फिर साइन इन करें; फिर पट्टी फ़्रेम गिनेगी।",
+  "gaming.notice.failed_title": "अनुमति नहीं जुड़ी",
+  "gaming.notice.failed_body": "कुछ नहीं बदला। आप सेटिंग्स > गेमिंग में फिर कोशिश कर सकते हैं।"
+}

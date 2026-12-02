@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "Toestaan",
+  "s.gaming.fps_counter": "FPS-teller",
+  "s.gaming.fps_counter.hint": "Frames tellen vraagt eenmalig een Windows-machtiging (groep Prestatielogboekgebruikers). Toestaan vraagt het één keer en werkt na af- en weer aanmelden.",
+  "gaming.notice.permission_title": "FPS heeft eenmalig toestemming nodig",
+  "gaming.notice.permission_body": "Open Instellingen > Gaming en druk op Toestaan naast FPS-teller.",
+  "gaming.notice.ready_title": "De FPS-teller is klaar",
+  "gaming.notice.ready_body": "Islet kan de framegebeurtenissen van Windows al lezen.",
+  "gaming.notice.allowed_title": "FPS-teller toegestaan",
+  "gaming.notice.allowed_body": "Meld je één keer af bij Windows en weer aan; daarna telt de strook frames.",
+  "gaming.notice.failed_title": "Machtiging niet toegevoegd",
+  "gaming.notice.failed_body": "Er is niets veranderd. Je kunt het opnieuw proberen in Instellingen > Gaming."
+}

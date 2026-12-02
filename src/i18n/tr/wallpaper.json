@@ -1,0 +1,9 @@
+{
+  "s.wallpaper.pick": "Video seç",
+  "s.wallpaper.pick.hint": "MP4, MOV, MKV, WebM, WMV veya AVI. Her ekranda masaüstü simgelerinin arkasında sessiz oynar.",
+  "wallpaper.browse": "Gözat…",
+  "wallpaper.filter": "Videolar",
+  "wallpaper.dialog_title": "Canlı duvar kâğıdı için video seç",
+  "wallpaper.notice.failed_title": "Canlı duvar kâğıdı bu videoyu oynatamıyor",
+  "wallpaper.notice.failed_body": "Normal duvar kâğıdın geri geldi. Ayarlar, Duvar kâğıdı'ndan başka bir dosya seç."
+}

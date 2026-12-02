@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "سماح",
+  "s.gaming.fps_counter": "عدّاد FPS",
+  "s.gaming.fps_counter.hint": "يحتاج عدّ الإطارات إلى إذن من Windows لمرة واحدة (مجموعة Performance Log Users). يطلبه زر السماح مرة واحدة ويسري بعد تسجيل الخروج ثم الدخول.",
+  "gaming.notice.permission_title": "يحتاج FPS إلى إذن لمرة واحدة",
+  "gaming.notice.permission_body": "افتح الإعدادات > الألعاب واضغط سماح بجوار عدّاد FPS.",
+  "gaming.notice.ready_title": "عدّاد FPS جاهز",
+  "gaming.notice.ready_body": "يستطيع Islet بالفعل قراءة أحداث الإطارات في Windows.",
+  "gaming.notice.allowed_title": "تم السماح بعدّاد FPS",
+  "gaming.notice.allowed_body": "سجّل الخروج من Windows ثم ادخل مرة واحدة؛ بعدها يعدّ الشريط الإطارات.",
+  "gaming.notice.failed_title": "لم تتم إضافة الإذن",
+  "gaming.notice.failed_body": "لم يتغير شيء. يمكنك المحاولة مجددًا من الإعدادات > الألعاب."
+}

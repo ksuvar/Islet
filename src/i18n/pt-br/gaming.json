@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "Permitir",
+  "s.gaming.fps_counter": "Contador de FPS",
+  "s.gaming.fps_counter.hint": "Contar quadros exige uma permissão única do Windows (grupo Usuários de Log de Desempenho). Permitir pede uma vez e vale depois de sair e entrar de novo.",
+  "gaming.notice.permission_title": "O FPS precisa de uma permissão única",
+  "gaming.notice.permission_body": "Abra Configurações > Jogos e clique em Permitir ao lado de Contador de FPS.",
+  "gaming.notice.ready_title": "O contador de FPS está pronto",
+  "gaming.notice.ready_body": "O Islet já consegue ler os eventos de quadro do Windows.",
+  "gaming.notice.allowed_title": "Contador de FPS permitido",
+  "gaming.notice.allowed_body": "Saia do Windows e entre de novo uma vez; depois a faixa conta os quadros.",
+  "gaming.notice.failed_title": "Permissão não adicionada",
+  "gaming.notice.failed_body": "Nada mudou. Você pode tentar de novo em Configurações > Jogos."
+}

@@ -1,0 +1,8 @@
+{
+  "music.position": "Позиція",
+  "music.palette": "Кольори альбому",
+  "music.lyrics": "Текст",
+  "music.lyrics_loading": "Шукаю текст…",
+  "music.lyrics_none": "Для цієї пісні немає синхронізованого тексту",
+  "music.lyrics_video": "Для музичних кліпів текстів немає"
+}

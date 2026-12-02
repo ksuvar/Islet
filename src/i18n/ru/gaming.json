@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "ОЗУ",
+  "gaming.allow": "Разрешить",
+  "s.gaming.fps_counter": "Счётчик FPS",
+  "s.gaming.fps_counter.hint": "Для подсчёта кадров нужно одноразовое разрешение Windows (группа «Пользователи журналов производительности»). «Разрешить» спрашивает один раз и действует после выхода и повторного входа.",
+  "gaming.notice.permission_title": "Для FPS нужно одноразовое разрешение",
+  "gaming.notice.permission_body": "Откройте Параметры > Игры и нажмите «Разрешить» рядом со счётчиком FPS.",
+  "gaming.notice.ready_title": "Счётчик FPS готов",
+  "gaming.notice.ready_body": "Islet уже может читать события кадров Windows.",
+  "gaming.notice.allowed_title": "Счётчик FPS разрешён",
+  "gaming.notice.allowed_body": "Выйдите из Windows и войдите снова; после этого полоска будет считать кадры.",
+  "gaming.notice.failed_title": "Разрешение не добавлено",
+  "gaming.notice.failed_body": "Ничего не изменилось. Попробуйте ещё раз в Параметры > Игры."
+}

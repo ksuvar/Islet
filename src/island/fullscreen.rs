@@ -85,6 +85,11 @@ pub fn rule<'a>(s: &'a Settings, exe: &str) -> Option<&'a str> {
     s.gaming.rules.iter().find(|r| r.exe.eq_ignore_ascii_case(exe)).map(|r| r.action.as_str())
 }
 
+/// What a fullscreen game gets: a "strip" rule asks for the FPS strip whatever the global choice is.
+pub fn games_mode(s: &Settings, rule: Option<&str>) -> FullscreenGames {
+    if rule == Some("strip") { FullscreenGames::Strip } else { s.island.fullscreen_games }
+}
+
 /// The island mode for one monitor, and whether a fullscreen game is in front of it.
 pub fn decide(s: &Settings, rule: Option<&str>, f: Facts) -> (Mode, bool) {
     let game = match rule {
@@ -95,7 +100,7 @@ pub fn decide(s: &Settings, rule: Option<&str>, f: Facts) -> (Mode, bool) {
     let mode = if rule == Some("hide") && f.front {
         Mode::Hidden
     } else if game {
-        match s.island.fullscreen_games {
+        match games_mode(s, rule) {
             FullscreenGames::Strip | FullscreenGames::Hide => Mode::Hidden,
             FullscreenGames::Keep => Mode::Normal,
         }
@@ -338,6 +343,14 @@ mod tests {
         let s = Settings::default();
         assert_eq!(decide(&s, Some("strip"), f(true, true, false, false)), (Mode::Hidden, true));
         assert_eq!(decide(&s, Some("normal"), f(true, true, true, false)), (Mode::Handle, false));
+        // A "strip" rule wins over a global "Keep island".
+        let mut k = Settings::default();
+        k.island.fullscreen_games = FullscreenGames::Keep;
+        assert_eq!(decide(&k, Some("strip"), f(true, true, false, false)), (Mode::Hidden, true));
+        assert_eq!(games_mode(&k, Some("strip")), FullscreenGames::Strip);
+        k.island.fullscreen_games = FullscreenGames::Hide;
+        assert_eq!(games_mode(&k, Some("strip")), FullscreenGames::Strip);
+        assert_eq!(games_mode(&k, None), FullscreenGames::Hide);
         assert_eq!(decide(&s, Some("hide"), f(true, false, false, false)).0, Mode::Hidden);
         assert_eq!(decide(&s, Some("hide"), f(false, false, false, false)).0, Mode::Normal);
         let mut s = Settings::default();

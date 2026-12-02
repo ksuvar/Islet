@@ -1,0 +1,8 @@
+{
+  "music.position": "Posizione",
+  "music.palette": "Colori dell'album",
+  "music.lyrics": "Testo",
+  "music.lyrics_loading": "Ricerca del testo…",
+  "music.lyrics_none": "Nessun testo sincronizzato per questo brano",
+  "music.lyrics_video": "Nessun testo per i video musicali"
+}

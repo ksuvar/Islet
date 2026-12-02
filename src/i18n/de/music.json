@@ -1,0 +1,8 @@
+{
+  "music.position": "Position",
+  "music.palette": "Albumfarben",
+  "music.lyrics": "Songtext",
+  "music.lyrics_loading": "Songtext wird gesucht…",
+  "music.lyrics_none": "Kein synchronisierter Songtext für diesen Song",
+  "music.lyrics_video": "Keine Songtexte für Musikvideos"
+}

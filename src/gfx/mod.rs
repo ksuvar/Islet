@@ -55,11 +55,15 @@ impl Gpu {
         unsafe {
             let mut d3d = None;
             let driver = if warp { D3D_DRIVER_TYPE_WARP } else { D3D_DRIVER_TYPE_HARDWARE };
+            // No driver worker threads on hardware: our frames are a few small D2D batches, and those threads
+            // would idle for the whole session. WARP keeps its threads: it rasterizes on the CPU, and a
+            // full-refresh card animation needs them.
+            let threads = if warp { D3D11_CREATE_DEVICE_FLAG(0) } else { D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS };
             D3D11CreateDevice(
                 None,
                 driver,
                 HMODULE::default(),
-                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT | threads,
                 None,
                 D3D11_SDK_VERSION,
                 Some(&mut d3d),

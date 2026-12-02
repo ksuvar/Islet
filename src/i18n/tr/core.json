@@ -36,11 +36,17 @@
   "notice.shell_restarted": "Windows kabuğu yeniden başladı",
   "notice.shell_restarted_body": "Tepsi simgesi ve çubuk geri geldi",
   "island.safe_badge": "Güvenli mod",
-  "watchdog.crashed": "Islet çalışmayı durdurdu",
+  "watchdog.crashed": "Islet beklenmedik şekilde kapandı",
   "watchdog.hung": "Islet yanıt vermiyor",
-  "watchdog.hang_reason": "10 saniyeden uzun süredir yanıt vermiyor.",
+  "watchdog.hang_reason": "30 saniyeden uzun süredir yanıt vermiyor.",
   "watchdog.loop": "Art arda birkaç kez durdu; bir sonraki açılışta güvenli modda başlayacak.",
   "watchdog.restart": "Yeniden başlat",
-  "watchdog.restart_safe": "Güvenli modda yeniden başlat",
-  "watchdog.log_link": "Günlük klasörünü aç"
+  "watchdog.restart_safe": "Güvenli mod",
+  "watchdog.log_link": "Günlüğü aç",
+  "watchdog.crashed_body": "Islet'i yeniden başlatın; sorun tekrarlanırsa güvenli modu deneyin.",
+  "watchdog.details_show": "Ayrıntıları göster",
+  "watchdog.details_hide": "Ayrıntıları gizle",
+  "watchdog.detail_code": "Çıkış kodu",
+  "watchdog.detail_reason": "Neden",
+  "watchdog.detail_log": "Günlük dosyası"
 }

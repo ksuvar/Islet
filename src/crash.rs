@@ -4,8 +4,8 @@
 //! The watchdog is `islet.exe --watchdog <pid> <msg hwnd> <lang> <process handle> <event handle>`, started
 //! by the main process. It uses no GPU and no COM: it waits on the main process handle and a "clean quit"
 //! event, both inherited from the main process (so an exit during start-up, before the watchdog ran, is
-//! still seen). Hang detection uses `IsHungAppWindow` on the main message window every 5 s (two hung
-//! samples in a row = no message pumped for > 10 s). That costs the main process nothing; a heartbeat it
+//! still seen). Hang detection uses `IsHungAppWindow` on the main message window every 30 s (two hung
+//! samples in a row = no message pumped for > 30 s). That costs the main process nothing; a heartbeat it
 //! had to send would wake it. A hang counts as a crash only if it is still hung when the user answers.
 
 use crate::i18n::t;
@@ -184,7 +184,7 @@ pub fn watchdog(args: &[String]) {
         let mut hung = 0;
         // Some(exit code) = exited abnormally, None = hung.
         let code = loop {
-            match WaitForMultipleObjects(&[proc, quit], false, 5000) {
+            match WaitForMultipleObjects(&[proc, quit], false, 30_000) {
                 WAIT_OBJECT_0 => {
                     let mut code = 0u32;
                     let _ = GetExitCodeProcess(proc, &mut code);
@@ -205,24 +205,35 @@ pub fn watchdog(args: &[String]) {
         crate::log::init();
         // A hang is counted below, once it is still hung after the dialog.
         let looped = code.is_some() && note_exit();
-        let (heading, reason) = match code {
+        if code.is_some() {
+            // Never leave Windows' taskbar hidden or the desktop without its wallpaper behind a dead Islet.
+            crate::taskbar::restore_after_crash();
+            crate::services::wallpaper::restore_if_left();
+            crate::huds::volume::restore_after_crash();
+        }
+        let (heading, body, details) = match code {
             Some(c) => {
                 crate::log_warn!("watchdog: islet exited with 0x{c:08X} (loop={looped})");
-                let reason = recent_reason(&dir()).unwrap_or_else(|| {
-                    let r = format!("exit code 0x{c:08X}");
-                    report(&r);
-                    r
-                });
-                (t("watchdog.crashed"), reason)
+                let code = format!("{}: {}", t("watchdog.detail_code"), code_text(c));
+                let details = match recent_reason(&dir()) {
+                    Some(r) => format!("{code}\n{}: {r}", t("watchdog.detail_reason")),
+                    None => {
+                        report(&format!("exit code {}", code_text(c)));
+                        code
+                    }
+                };
+                (t("watchdog.crashed"), t("watchdog.crashed_body"), details)
             }
             None => {
                 crate::log_warn!("watchdog: islet not responding");
-                report("not responding for more than 10 seconds");
-                (t("watchdog.hung"), t("watchdog.hang_reason").to_string())
+                report("not responding for more than 30 seconds");
+                (t("watchdog.hung"), t("watchdog.hang_reason"), String::new())
             }
         };
-        let body = if looped { format!("{reason}\n\n{}", t("watchdog.loop")) } else { reason };
-        let choice = ask(None, heading, &body, &[(RESTART, t("watchdog.restart")), (RESTART_SAFE, t("watchdog.restart_safe"))]);
+        let body = if looped { format!("{body} {}", t("watchdog.loop")) } else { body.to_string() };
+        let details = format!("{details}\n{}: {}", t("watchdog.detail_log"), crate::log::path().display());
+        let buttons = [(RESTART, t("watchdog.restart")), (RESTART_SAFE, t("watchdog.restart_safe"))];
+        let choice = ask_details(None, heading, &body, &buttons, Some(details.trim_start()));
         if code.is_none() {
             // The dialog may have stayed up for minutes: end Islet only if it is still hung, or on Restart.
             let still = WaitForSingleObject(proc, 0) == WAIT_TIMEOUT && IsHungAppWindow(hwnd).as_bool();
@@ -235,6 +246,9 @@ pub fn watchdog(args: &[String]) {
             }
             let _ = TerminateProcess(proc, 1);
             let _ = WaitForSingleObject(proc, 5000);
+            crate::taskbar::restore_after_crash();
+            crate::services::wallpaper::restore_if_left();
+            crate::huds::volume::restore_after_crash();
         }
         match choice {
             RESTART => spawn_islet(false),
@@ -248,11 +262,36 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
+/// `0xC0000005 (access violation)`: the exit code, with its meaning when it is a well-known one.
+pub fn code_text(code: u32) -> String {
+    let name = match code {
+        0xC000_0005 => "access violation",
+        0xC000_0409 => "fail fast / stack buffer overrun",
+        0xC000_00FD => "stack overflow",
+        0xC000_0374 => "heap corruption",
+        0xC000_0017 | 0xC000_009A => "out of memory",
+        0xC000_001D => "illegal instruction",
+        0xC000_0094 => "integer divide by zero",
+        0xC000_0135 => "DLL not found",
+        0xC000_0139 => "entry point not found",
+        0xC000_0142 => "DLL initialization failed",
+        0xC000_013A => "Ctrl+C",
+        0x8000_0003 => "breakpoint",
+        // Neutral: main.rs exits with 1 after a fatal error it logged, and taskkill /f also uses 1.
+        1 => "stopped, see the log",
+        0xFFFF_FFFF => "ended by another program",
+        _ => return format!("0x{code:08X}"),
+    };
+    format!("0x{code:08X} ({name})")
+}
+
 unsafe extern "system" fn on_notify(_: HWND, msg: u32, _: WPARAM, _: LPARAM, _: isize) -> HRESULT {
     if msg == TDN_HYPERLINK_CLICKED.0 as u32 {
-        // Explorer directly, not ShellExecute: the watchdog stays COM-free.
+        // Explorer directly, not ShellExecute: the watchdog stays COM-free. Explorer opens a file with its
+        // default app, and the folder while there is no log yet.
         let explorer = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into())).join("explorer.exe");
-        let _ = Command::new(explorer).arg(crate::log::data_dir()).spawn();
+        let log = crate::log::path();
+        let _ = Command::new(explorer).arg(if log.exists() { log } else { crate::log::data_dir() }).spawn();
     }
     S_OK
 }
@@ -260,9 +299,15 @@ unsafe extern "system" fn on_notify(_: HWND, msg: u32, _: WPARAM, _: LPARAM, _: 
 type TaskDialogIndirectFn = unsafe extern "system" fn(*const TASKDIALOGCONFIG, *mut i32, *mut i32, *mut BOOL) -> HRESULT;
 
 /// Native Windows task dialog: `heading`, `body`, the given command buttons, a Close button and an
-/// "Open log folder" link. Returns the chosen button id (`IDCLOSE` for Close, 0 if no dialog could show).
+/// "Open log" link. Returns the chosen button id (`IDCLOSE` for Close, 0 if no dialog could show).
 /// Also for the shell styler's "Explorer keeps restarting" question.
 pub fn ask(owner: Option<HWND>, heading: &str, body: &str, buttons: &[(i32, &str)]) -> i32 {
+    ask_details(owner, heading, body, buttons, None)
+}
+
+/// [`ask`] with technical `details` behind a collapsed "Show details" expander.
+/// Stays light: task dialogs have no supported dark mode, and half-dark hacks look broken.
+pub fn ask_details(owner: Option<HWND>, heading: &str, body: &str, buttons: &[(i32, &str)], details: Option<&str>) -> i32 {
     // Loaded at run time: TaskDialogIndirect only exists in comctl32 v6 (selected by our manifest), and
     // a static import would stop the exe from starting at all if that ever went wrong.
     let f: TaskDialogIndirectFn = unsafe {
@@ -276,6 +321,7 @@ pub fn ask(owner: Option<HWND>, heading: &str, body: &str, buttons: &[(i32, &str
     };
     let (title, heading, body) = (wide(t("app.name")), wide(heading), wide(body));
     let footer = wide(&format!("<a href=\"log\">{}</a>", t("watchdog.log_link")));
+    let (details, show, hide) = (details.map(wide), wide(t("watchdog.details_show")), wide(t("watchdog.details_hide")));
     let texts: Vec<Vec<u16>> = buttons.iter().map(|(_, s)| wide(s)).collect();
     let btns: Vec<TASKDIALOG_BUTTON> =
         buttons.iter().zip(&texts).map(|((id, _), s)| TASKDIALOG_BUTTON { nButtonID: *id, pszButtonText: PCWSTR(s.as_ptr()) }).collect();
@@ -291,6 +337,9 @@ pub fn ask(owner: Option<HWND>, heading: &str, body: &str, buttons: &[(i32, &str
         cButtons: btns.len() as u32,
         pButtons: btns.as_ptr(),
         nDefaultButton: buttons.first().map_or(IDCLOSE.0, |b| b.0),
+        pszExpandedInformation: details.as_ref().map_or(PCWSTR::null(), |d| PCWSTR(d.as_ptr())),
+        pszCollapsedControlText: PCWSTR(show.as_ptr()),
+        pszExpandedControlText: PCWSTR(hide.as_ptr()),
         pszFooter: PCWSTR(footer.as_ptr()),
         pfCallback: Some(on_notify),
         ..Default::default()
@@ -339,6 +388,14 @@ mod tests {
         fs::write(d.join(EXITS), "1764680000 1764680001").unwrap(); // newer than the report
         assert_eq!(recent_reason(&d).as_deref(), Some("panic: boom"));
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn exit_code_names() {
+        assert_eq!(code_text(0xC000_0005), "0xC0000005 (access violation)");
+        assert_eq!(code_text(0xFFFF_FFFF), "0xFFFFFFFF (ended by another program)");
+        assert_eq!(code_text(1), "0x00000001 (stopped, see the log)");
+        assert_eq!(code_text(0x1234), "0x00001234");
     }
 
     #[test]

@@ -1,19 +1,25 @@
 // Settings page "taskbar" (sidebar order is fixed in settings_ui/mod.rs). Rows: see controls.js.
-Islet.page("taskbar", (ui) => [
-  ui.toggle("taskbar.enabled"),
-  ui.select("taskbar.style", ["notch", "island"]),
-  ui.select("taskbar.position", ["bottom", "left", "right"]),
-  ui.toggle("taskbar.every_screen"),
-  ui.toggle("taskbar.per_screen_apps"),
-  ui.toggle("taskbar.hide_over_maximized"),
-  ui.toggle("taskbar.previews"),
-  ui.toggle("taskbar.start_menu"),
-  ui.toggle("taskbar.win_number"),
-  ui.toggle("taskbar.dock_effect"),
-  ui.slider("taskbar.dock_size", 100, 200, 5, "%"),
-  ui.toggle("taskbar.alt_tab"),
-  ui.select("taskbar.alt_tab_style", ["ring", "fan", "flip3d"]),
-  ui.toggle("taskbar.show_all_tray_icons"),
-  ui.toggle("taskbar.hide_windows_taskbar"),
-  ui.toggle("taskbar.autohide_when_side"),
-]);
+Islet.page("taskbar", (ui) => {
+  const on = "taskbar.enabled";
+  return [
+    ui.head("islet_taskbar"),
+    ui.toggle("taskbar.enabled"),
+    ui.note("ui.safe_mode_off", { when: () => Islet.meta().safe_mode }),
+    ui.seg("taskbar.style", ["notch", "island"], { when: on }),
+    ui.seg("taskbar.position", ["bottom", "left", "right"], { when: on }),
+    ui.toggle("taskbar.every_screen", { when: on }),
+    ui.toggle("taskbar.per_screen_apps", { when: (g) => g(on) && g("taskbar.every_screen") }),
+    ui.toggle("taskbar.hide_over_maximized", { when: on }),
+    ui.toggle("taskbar.previews", { when: on }),
+    ui.toggle("taskbar.start_menu", { when: on }),
+    ui.toggle("taskbar.win_number", { when: on }),
+    ui.toggle("taskbar.dock_effect", { when: on }),
+    ui.slider("taskbar.dock_size", 100, 200, 5, "%", { when: (g) => g(on) && g("taskbar.dock_effect") }),
+    ui.chips("taskbar.pinned", { add: "app", full: true, when: on }),
+    ui.head("tray"),
+    ui.actions("ui.tray_choose", [["ui.open_windows_settings", () => Islet.call("settings_ui.open_uri", "ms-settings:taskbar")]], { plain: true, when: on }),
+    ui.head("windows_taskbar"),
+    ui.toggle("taskbar.hide_windows_taskbar", { when: on }),
+    ui.toggle("taskbar.autohide_when_side", { when: (g) => g(on) && g("taskbar.position") !== "bottom" }),
+  ];
+});

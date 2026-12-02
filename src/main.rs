@@ -10,12 +10,14 @@ mod gfx;
 mod huds;
 mod i18n;
 mod island;
+mod links;
 mod log;
 mod services;
 mod settings;
 mod settings_ui;
 mod shell;
 mod taskbar;
+mod uninstall;
 mod widgets;
 mod window;
 
@@ -31,6 +33,15 @@ fn main() {
     if args.first().is_some_and(|a| a == "--watchdog") {
         crash::watchdog(&args[1..]);
         return;
+    }
+    // The setup's uninstaller: remove what Islet added outside its folders, then exit (uninstall.rs).
+    if args.first().is_some_and(|a| a == uninstall::CLEANUP_ARG) {
+        uninstall::leftovers();
+        return;
+    }
+    // The styler's one-shot attach helper (services/xaml_attach.rs).
+    if let Some(code) = services::xaml_attach::child(&args) {
+        std::process::exit(code);
     }
     log::init();
     std::panic::set_hook(Box::new(|p| {
@@ -50,6 +61,7 @@ fn main() {
 
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        services::update::set_app_id();
         // OLE STA: WebView2 and drag & drop (RegisterDragDrop needs OleInitialize). Service threads use MTA.
         if let Err(e) = OleInitialize(None) {
             log_warn!("ole: {e}");

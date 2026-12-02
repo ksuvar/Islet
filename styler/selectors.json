@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "values": {
+    "surface": {
+      "solid": { "type": "Windows.UI.Xaml.Media.SolidColorBrush", "value": "{surface}" },
+      "acrylic": {
+        "type": "Windows.UI.Xaml.Media.AcrylicBrush",
+        "props": {
+          "BackgroundSource": { "type": "Windows.UI.Xaml.Media.AcrylicBackgroundSource", "value": "HostBackdrop" },
+          "TintColor": { "type": "Windows.UI.Color", "value": "{tint}" },
+          "TintOpacity": { "type": "Windows.Foundation.Double", "value": "{tint_opacity}" },
+          "FallbackColor": { "type": "Windows.UI.Color", "value": "{surface}" }
+        }
+      }
+    },
+    "stroke": { "type": "Windows.UI.Xaml.Media.SolidColorBrush", "value": "{stroke}" },
+    "accent": { "type": "Windows.UI.Xaml.Media.SolidColorBrush", "value": "{accent}" },
+    "radius": { "type": "Windows.UI.Xaml.CornerRadius", "value": "{radius}" },
+    "theme": { "type": "Windows.UI.Xaml.ElementTheme", "value": "{theme}" }
+  },
+  "rules": [
+    {
+      "id": "notification_center.panel",
+      "panel": "notification_center",
+      "match": "Windows.UI.Xaml.Controls.Grid#NotificationCenterGrid",
+      "set": { "RequestedTheme": "$theme", "Background": "$surface", "BorderBrush": "$stroke", "CornerRadius": "$radius" }
+    },
+    {
+      "id": "calendar.panel",
+      "panel": "calendar",
+      "match": "Windows.UI.Xaml.Controls.Grid#CalendarCenterGrid",
+      "set": { "RequestedTheme": "$theme", "Background": "$surface", "BorderBrush": "$stroke", "CornerRadius": "$radius" }
+    },
+    {
+      "id": "calendar.selection",
+      "panel": "calendar",
+      "match": "Windows.UI.Xaml.Controls.CalendarView",
+      "under": "#CalendarCenterGrid",
+      "set": { "SelectedBorderBrush": "$accent" }
+    },
+    {
+      "id": "quick_settings.panel",
+      "panel": "quick_settings",
+      "match": "Windows.UI.Xaml.Controls.Grid#ControlCenterRegion",
+      "set": { "RequestedTheme": "$theme", "Background": "$surface", "BorderBrush": "$stroke", "CornerRadius": "$radius" }
+    },
+    {
+      "id": "quick_settings.sliders",
+      "panel": "quick_settings",
+      "match": "Windows.UI.Xaml.Controls.Slider",
+      "under": "#ControlCenterRegion",
+      "set": { "Foreground": "$accent" }
+    },
+    {
+      "id": "media_flyout.panel",
+      "panel": "media_flyout",
+      "match": "Windows.UI.Xaml.Controls.Grid#MediaTransportControlsRegion",
+      "set": { "RequestedTheme": "$theme", "Background": "$surface", "BorderBrush": "$stroke", "CornerRadius": "$radius" }
+    },
+    {
+      "id": "toasts.panel",
+      "panel": "toasts",
+      "match": "Windows.UI.Xaml.Controls.Grid#ToastCenterGrid",
+      "set": { "RequestedTheme": "$theme", "Background": "$surface", "BorderBrush": "$stroke", "CornerRadius": "$radius" }
+    },
+    {
+      "id": "toasts.progress",
+      "panel": "toasts",
+      "match": "Windows.UI.Xaml.Controls.ProgressBar",
+      "under": "#ToastCenterGrid",
+      "set": { "Foreground": "$accent" }
+    },
+    {
+      "id": "start.panel",
+      "panel": "start",
+      "match": "Windows.UI.Xaml.Controls.Border#AcrylicBorder",
+      "set": { "Background": "$surface", "BorderBrush": "$stroke", "CornerRadius": "$radius" }
+    },
+    {
+      "id": "start.theme",
+      "panel": "start",
+      "match": "StartDocked.StartSizingFrame",
+      "set": { "RequestedTheme": "$theme" }
+    }
+  ]
+}

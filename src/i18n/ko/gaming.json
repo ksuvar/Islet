@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "허용",
+  "s.gaming.fps_counter": "FPS 카운터",
+  "s.gaming.fps_counter.hint": "프레임을 세려면 Windows 권한이 한 번 필요합니다 (Performance Log Users 그룹). 허용을 누르면 한 번 묻고, 로그아웃 후 다시 로그인하면 적용됩니다.",
+  "gaming.notice.permission_title": "FPS에는 한 번의 권한이 필요합니다",
+  "gaming.notice.permission_body": "설정 > 게임을 열고 FPS 카운터 옆의 허용을 누르세요.",
+  "gaming.notice.ready_title": "FPS 카운터 준비 완료",
+  "gaming.notice.ready_body": "Islet은 이미 Windows 프레임 이벤트를 읽을 수 있습니다.",
+  "gaming.notice.allowed_title": "FPS 카운터 허용됨",
+  "gaming.notice.allowed_body": "Windows에서 한 번 로그아웃했다가 다시 로그인하면 띠가 프레임을 셉니다.",
+  "gaming.notice.failed_title": "권한을 추가하지 못했습니다",
+  "gaming.notice.failed_body": "아무것도 바뀌지 않았습니다. 설정 > 게임에서 다시 시도할 수 있습니다."
+}

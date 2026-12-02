@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "อนุญาต",
+  "s.gaming.fps_counter": "ตัวนับ FPS",
+  "s.gaming.fps_counter.hint": "การนับเฟรมต้องใช้สิทธิ์ของ Windows หนึ่งครั้ง (กลุ่ม Performance Log Users) ปุ่มอนุญาตจะถามครั้งเดียว และมีผลหลังจากออกจากระบบแล้วลงชื่อเข้าใหม่",
+  "gaming.notice.permission_title": "FPS ต้องการสิทธิ์หนึ่งครั้ง",
+  "gaming.notice.permission_body": "เปิด การตั้งค่า > เกม แล้วกดอนุญาตข้างตัวนับ FPS",
+  "gaming.notice.ready_title": "ตัวนับ FPS พร้อมแล้ว",
+  "gaming.notice.ready_body": "Islet อ่านเหตุการณ์เฟรมของ Windows ได้แล้ว",
+  "gaming.notice.allowed_title": "อนุญาตตัวนับ FPS แล้ว",
+  "gaming.notice.allowed_body": "ออกจากระบบ Windows แล้วลงชื่อเข้าใหม่หนึ่งครั้ง จากนั้นแถบจะนับเฟรม",
+  "gaming.notice.failed_title": "ไม่ได้เพิ่มสิทธิ์",
+  "gaming.notice.failed_body": "ไม่มีอะไรเปลี่ยน ลองอีกครั้งได้ใน การตั้งค่า > เกม"
+}

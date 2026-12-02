@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "允许",
+  "s.gaming.fps_counter": "FPS 计数器",
+  "s.gaming.fps_counter.hint": "统计帧数需要一次 Windows 授权（Performance Log Users 组）。“允许”只询问一次，注销并重新登录后生效。",
+  "gaming.notice.permission_title": "FPS 需要一次授权",
+  "gaming.notice.permission_body": "打开 设置 > 游戏，然后点 FPS 计数器旁的“允许”。",
+  "gaming.notice.ready_title": "FPS 计数器已就绪",
+  "gaming.notice.ready_body": "Islet 已能读取 Windows 帧事件。",
+  "gaming.notice.allowed_title": "FPS 计数器已允许",
+  "gaming.notice.allowed_body": "注销 Windows 再重新登录一次，之后条形栏就会统计帧数。",
+  "gaming.notice.failed_title": "未能添加授权",
+  "gaming.notice.failed_body": "没有任何更改。你可以在 设置 > 游戏 中重试。"
+}

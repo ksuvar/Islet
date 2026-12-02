@@ -1,4 +1,4 @@
-# Islet — architecture contract
+# Islet architecture contract
 
 Islet is a Windows 10/11 dynamic-island / notch app written in Rust.
 It is free software under GPL-3.0-or-later (see LICENSE). **Rules for everyone working on this repo:**
@@ -22,18 +22,21 @@ It is free software under GPL-3.0-or-later (see LICENSE). **Rules for everyone w
 - `windows` / `windows-core` 0.101 (Win32 + WinRT). No other GUI framework.
 - `serde` + `serde_json` for settings and IPC.
 - Settings window: WebView2 (`webview2-com`) hosting embedded HTML/CSS/JS from `src/settings_ui/web/`
-  (`include_str!`/`include_bytes!`, served via `SetVirtualHostNameToFolderMapping` is NOT used — use
+  (packed into the exe by `build.rs`, unpacked while the window is open; `SetVirtualHostNameToFolderMapping` is NOT used; use
   `NavigateToString` or `WebResourceRequested` on `https://islet.local/`). Created when opened, destroyed on close.
-- Small, well-known crates only when they save real work (e.g. `qrcode`, `image` decoding is NOT needed — use WIC).
+- Small, well-known crates only when they save real work (e.g. `qrcode`, `image` decoding is NOT needed; use WIC).
 
 ## Process model
 
 - One process, single-instance (named mutex `Local\Islet.SingleInstance`; a second launch forwards its argv to the
-  first via `WM_COPYDATA` and exits — used for `islet.exe --tile ...`, `--shelf <file>`, `--settings`).
+  first via `WM_COPYDATA` and exits; used for `islet.exe --tile ...`, `--shelf <file>`, `--settings`).
+  Two helper modes branch in `main` before any of that: `--watchdog` (crash.rs) and `--xaml-attach`
+  (the styler's one-shot `InitializeXamlDiagnosticsEx` call, so XAML never loads into the main process).
 - UI thread: owns all windows, the renderer and all feature state. Runs `app::run()`.
 - Services: produce data (media, audio, notifications, stats...) on ONE shared service thread (COM MTA), started and
   stopped by settings; they never touch UI state. They send `Event`s through `app::Sender` (an `mpsc::Sender<Event>` +
-  `PostMessageW(hwnd_msg, WM_APP_WAKE)`). The local HTTP server has its own accept thread, only while a route exists.
+  `PostMessageW(hwnd_msg, WM_APP_WAKE)`). The HTTP listeners have no thread of their own: their sockets signal the shared system wait thread
+  (`services/wait.rs`), and connections get short-lived threads.
 - COM: UI thread is STA (OleInitialize, required by WebView2 and drag&drop). The service thread is MTA.
 
 ## Source layout
@@ -46,6 +49,7 @@ src/
   event.rs               enum Event (all cross-module events), Sender
   log.rs                 append-only log in %APPDATA%\Islet\islet.log (rotates at 1 MB)
   shell.rs               tray icon, popup menus, run-at-startup (HKCU Run), generated app icon, argv forwarding
+  uninstall.rs           "Uninstall Islet" (tray, About): confirm dialog, leftovers (agent hooks, perf group, extracted DLL), then the installed setup or portable self-cleanup
   settings/mod.rs        Settings (serde, #[serde(default)] everywhere), load/save (atomic + .bak), apply/notify
   i18n/mod.rs            t("key") lookup; strings in i18n/<lang>/<feature>.json (merged); en + tr complete, others fall back to en
   gfx/
@@ -65,11 +69,20 @@ src/
     tabs/mod.rs          Tab trait + tab bar; one file per tab (music.rs, web.rs, notifications.rs, files.rs, ...)
   huds/                  volume, brightness, battery, bluetooth, lockkeys, mic
   services/              Service trait + SERVICES table (shared thread); media, audio, http (local + LAN listener), ...
+                         update.rs: daily GitHub release check (opt-out), Update tab, SHA-256 checked /S upgrade
   taskbar/               custom taskbar, dock magnification, previews, start menu, alt-tab
   widgets/               widget trait + all widgets (island + desktop)
   settings_ui/           WebView2 host serving web/ on https://islet.local/: index.html, app.css, app.js (IPC, page
                          registry, sidebar, search), controls.js (setting rows), pages/<section>.js (one per page)
 tools/footprint.ps1      120 s idle sample (CPU, private WS, private bytes, threads, handles, GPU) vs the budget
+tools/build.ps1          release build: styler DLL, app (embeds the DLL: ISLET_EMBED_STYLER), setup/ (embeds both);
+                         dist\: IsletSetup-<v>.exe, Islet-<v>-portable.exe, -Zip zip, .sha256 each + SHA256SUMS.txt; checks imports
+tools/icon.ps1           renders assets/islet.ico (the app_icon pill, 16-256 px); tools/winres.rs writes the .res
+                         (icon + VERSIONINFO) that build.rs and setup/build.rs link (no rc.exe)
+setup/                   per-user installer / silent upgrade (/S) / uninstaller, its own workspace; static CRT via .cargo/config.toml
+.github/workflows/release.yml  v* tag: tests, build, provenance attestation per file, GitHub Release with all dist\ files;
+                         workflow_dispatch = dry run (artifact upload only); build job read-only, publish job writes;
+                         a disabled SignPath signing step
 ```
 
 ## Core interfaces (owned by the foundation; features implement them)
@@ -137,7 +150,8 @@ Contract details (they supersede the sketch above where they differ):
   `clear_activity`, `open_tab(id)`, `open` / `close` / `toggle`, `set_hidden`, `is_open()`, `current_tab()`,
   `request_focus(bool)` (keys reach `Tab::key`, Esc closes, focus goes back on close), `hold_open(bool)` (tab popups /
   dialogs), `card_rect()` + `card_hwnd()` (anchor popups: `window::popup_rect`, `window::Opts::parent`),
-  `drag_out(paths)` (shell drag of files out of the card), `set_bar_item(id, left, Some(Box<dyn BarItem>))` (Bar mode).
+  `drag_out(paths)` (shell drag of files out of the card), `set_bar_item(id, left, Some(Box<dyn BarItem>))` (Bar mode),
+  `anchor_rect()` (open card, else the main pill or strip, screen px; the Settings open animation starts there).
 - `Tab` additionally has `title()`, `draw_backdrop()`, `on_event()`, `shown(visible)` (start/stop timers there),
   `animating()`, `key(Key)`, `drag(&Drag)` (Enter/Over/Leave/Drop; Enter only knows `offers_files` / `offers_text`,
   Drop carries `files` / `text`; drops answer COPY or LINK, never MOVE). Pointer coordinates use the same
@@ -196,7 +210,7 @@ Contract details (they supersede the sketch above where they differ):
   keeps a `Local\Islet.Watchdog.<pid>` event it sets on clean quit (`crash::release_watchdog`, before anything shuts
   down). The watchdog inherits the process and event handles (an exit during start-up is still seen), branches in
   `main` before the log, mutex and COM setup, trims its working set and waits on the process handle +
-  that event. Hang = `IsHungAppWindow` on the message window in two 5 s samples in a row (> 10 s without pumping);
+  that event. Hang = `IsHungAppWindow` on the message window in two 30 s samples in a row (> 30 s without pumping);
   this replaces a heartbeat event because a heartbeat would wake the idle main process. Abnormal exit (non-zero
   code, not during OS shutdown) or hang -> crash report + `exits.txt` counter (`crash::note`, 3 in 120 s writes
   `crash\safe-next`, consumed by the next start) + task dialog; a hang is counted and killed only if still hung when
@@ -286,7 +300,7 @@ mode, colour pick, screenshot, screen record, new reminder, stream chat, launche
 About: version, footprint (RAM/CPU), log export.
 
 ### Our additions
-- **Liquid Glass** surface: Apple-style — live backdrop (Windows.Graphics.Capture of the monitor with our windows
+- **Liquid Glass** surface: Apple-style: live backdrop (Windows.Graphics.Capture of the monitor with our windows
   excluded), gaussian blur, edge refraction (displacement map stronger near the rim), chromatic fringe, specular
   rim highlight that follows the pointer, subtle tint; falls back to Acrylic when capture is unavailable.
 - **OLED mode**: pure #000 surface, no grey fills (outlines instead), dimmed static text, periodic 1-2 px pixel
@@ -300,7 +314,8 @@ About: version, footprint (RAM/CPU), log export.
 - **Footprint target:** < 13 MB working set in Task Manager and 0% CPU at idle.
 - **Tray menu:** New reminder…, Start focus timer, Switch audio output, Power mode: <current> (click cycles),
   Connect OBS…, ✓ Run at startup, ✓ Slim strip under maximized windows, Hide in fullscreen, ✓ Gamer overlay,
-  ✓ Show volume in the island, — Getting started…, Take the tour, Settings…, Quit.
+  ✓ Show volume in the island, (separator) Getting started…, Take the tour, (separator) Support Islet ♥, Star on GitHub, (separator)
+  Settings…, Quit. The two links open in the default browser (`links.rs`, a fixed list); Islet sends nothing.
 - **Card tab bar** (icons only, centered at the top of the card, active tab = small square dot under the icon,
   a thin divider before the gear): Music, Web, Notifications, Chat (stream chat), Agents (`>_`), Files, Clipboard,
   Widgets, Controls (sliders), Launcher (dots), Deck (phone), Calls (headphones) | Settings. Disabled tabs hidden.
@@ -328,14 +343,14 @@ About: version, footprint (RAM/CPU), log export.
   tooltip above the thumb. The volume slider updates the system volume live while dragging.
 - **Resting pill while music plays:** artwork thumbnail left, visualizer (pixel or bar columns) right.
   The visualizer is live, driven by the real audio (WASAPI loopback on the default render endpoint, FFT into 4-5
-  log-spaced bands), each bar rising and falling smoothly (fast attack, slower spring decay) — never a canned loop.
+  log-spaced bands), each bar rising and falling smoothly (fast attack, slower spring decay), never a canned loop.
   When playback pauses the bars settle to a low idle row and the capture stops (no audio thread while paused).
 - **Lyrics drawer** (optional, LRCLIB): blurred cover behind, synced lines scroll, sung line large and coloured,
   click a line to seek. Skip music videos.
 - **Taskbar:** inverted notch along the bottom (concave outer corners) or floating pill; Start, pinned + running apps
   (running = small dot, focused = wider line), divider, now-playing artwork + pause, timer, Wi-Fi/volume, clock+date,
   notification bell; window preview popup on hover (DWM thumbnail, title, close X); dock magnification.
-- **Agents tab:** status chips "● N needs you / ● N working / ● N done", pager "1–3 of 4", Clear. Rows: agent icon tile
+- **Agents tab:** status chips "● N needs you / ● N working / ● N done", pager "1-3 of 4", Clear. Rows: agent icon tile
   with badge (! needs you, ✓ done), session title, status line (amber "Allow Bash?" with bell, green "✓ Finished just
   now", "✎ Editing <file>"), elapsed time, project folder; working rows get a thin progress line. Click = focus terminal.
   Pill shows the most urgent agent. Needs-you → notice + optional sound.
@@ -348,7 +363,7 @@ About: version, footprint (RAM/CPU), log export.
 - **Mic mute key** mutes the default capture endpoint in Windows (all apps). Call timer while any app uses the mic
   (CapabilityAccessManager ConsentStore LastUsedTimeStop==0 or audio session enumeration on capture endpoints).
 - **FPS** from Windows frame events (ETW DXGI/DxgKrnl present events, PresentMon-style), nothing injected; needs a
-  one-time permission (user in "Performance Log Users" — elevated helper, ask once).
+  one-time permission (user in "Performance Log Users", elevated helper, ask once).
 - **Controls tab:** Wi-Fi, Bluetooth (Windows.Devices.Radios), night light, focus assist / DND, mute, power mode;
   brightness + volume sliders.
 - **Reminders and timers** show over fullscreen games (borderless/windowed).
@@ -382,13 +397,14 @@ Rules that follow from it:
 - Background threads are created on demand and exit when their feature turns off; no thread pools idling.
 - After big transient work (settings closed, card closed for 30 s) call `SetProcessWorkingSetSizeEx(-1,-1)` and trim
   D2D/DWrite caches; release album-art and thumbnail bitmaps not on screen.
-- Release profile: lto="fat", codegen-units=1, panic="abort", opt-level=3, strip. Avoid heavy crates (no tokio, no
+- Release profile: lto="fat", codegen-units=1, panic="abort", opt-level="s" (smaller, frame math measured
+  no slower), strip. Avoid heavy crates (no tokio, no
   reqwest; use WinHTTP / `windows` HTTP APIs or a tiny blocking client on a short-lived thread).
 - Every phase ends with a footprint run; a regression over budget blocks the merge.
 
 ## Quality floor (never traded for the budget above)
 
-Savings come from doing NOTHING while nothing changes — never from degrading what the user sees.
+Savings come from doing NOTHING while nothing changes, never from degrading what the user sees.
 - Animations run at the monitor's full refresh rate (60/120/144/165/240 Hz) while moving ("Fluid", the default
   on AC power). Capping to 60 fps only on battery ("Balanced") or when the user picks "Battery saver".
 - Springs are physically smooth (no stepping, no frame skipping, dt-correct); morphs never pop or flicker; no
@@ -404,25 +420,25 @@ Savings come from doing NOTHING while nothing changes — never from degrading w
 
 ## Design language (applies to every surface we draw)
 
-Islet must feel like it belongs on Windows 11 — a refined, more fluid version of it — never like a different OS
+Islet must belong on Windows 11 and feel like a refined, more fluid version of it, never like a different OS
 bolted on (no macOS traffic lights, no iOS-style toggles/fonts/blur clichés, no Android material ripples).
 - Type: Segoe UI Variable (Display for large numbers/titles, Text for body), Segoe Fluent Icons for glyphs;
   optional user font choice applies on top. Sizes and weights follow the Windows 11 type ramp.
 - Shape: Windows 11 radii for panels/flyouts (8 px windows, 4 px controls); the island/pill/notch keep their own
-  continuous (squircle) curves — that is our signature element.
+  continuous (squircle) curves. That is our signature element.
 - Colour: follows the Windows accent colour and light/dark mode by default (user accent overrides); surfaces use
   Mica/Acrylic-like materials or our island surfaces (Black, Pure black/OLED, Liquid Glass…); 1 px subtle stroke
   on panels like Windows 11 flyouts; focus rectangles for keyboard navigation.
 - Motion: Windows-like entrance (slide + fade from the anchor, ~250 ms, decelerate), but powered by our springs so it
   is smoother and interruptible. Respect "reduce motion".
 - Controls: toggle switches, sliders, buttons, toggle tiles look and behave like Fluent (WinUI 3) controls, drawn by
-  us in D2D (island/flyouts) or CSS (settings window) — keyboard and screen-reader accessible (UI Automation).
+  us in D2D (island/flyouts) or CSS (settings window), keyboard and screen-reader accessible (UI Automation).
 
 ## Shell styling: restyle Windows' own flyouts while Islet runs (instead of re-creating them)
 
 We do NOT rebuild the notification center, calendar, quick settings, media flyout or toasts. We restyle Windows'
 own ones, live and temporarily, so they match Islet's surface (Black, Pure black/OLED, Graphite, tinted, Acrylic,
-glass-like transparency) and accent — and they return to stock the moment Islet exits.
+glass-like transparency) and accent, and they return to stock the moment Islet exits.
 
 Mechanism (no API hooking, no binary patching):
 - Windows 11 shell flyouts are XAML hosted in `ShellExperienceHost.exe` (notification center, calendar, quick
@@ -430,20 +446,20 @@ Mechanism (no API hooking, no binary patching):
   (`islet_styler.dll`, separate cdylib crate in `styler/`) with the documented XAML Diagnostics entry point
   `InitializeXamlDiagnosticsEx` (same integrity level, no admin). The DLL receives the live visual tree
   (`IVisualTreeService3` / `IXamlDiagnostics`) and sets properties: Background/BorderBrush (solid, acrylic, transparent
-  + tint), CornerRadius, FontFamily, accent brushes, padding — matched by element type and `x:Name`, with graceful
+  + tint), CornerRadius, FontFamily, accent brushes, padding. They are matched by element type and `x:Name`, with graceful
   no-op when an element is missing (Windows updates rename things).
 - Every change is recorded (element weak ref + original value) and reverted on: Islet exit, setting turned off,
-  surface change, and — critically — if Islet crashes: the DLL holds a handle to Islet's process and reverts itself
+  surface change, and (critically) if Islet crashes: the DLL holds a handle to Islet's process and reverts itself
   and unloads when that handle signals. Never leave the shell modified after Islet is gone.
 - The styler must never crash the shell: all code behind catch-all error handling, no panics across FFI
-  (`panic = "abort"` is NOT acceptable inside the DLL — use catch_unwind), no blocking the XAML UI thread.
+  (`panic = "abort"` is NOT acceptable inside the DLL; use catch_unwind), no blocking the XAML UI thread.
 - Settings → Appearance: "Style Windows panels to match Islet" (on/off) + per-panel toggles (notification center,
   calendar, quick settings, media flyout, toasts, Start). Default on for notification center/calendar/quick settings.
-- Windows 10: flyouts there are not XAML-diagnosable in the same way — feature hidden on Windows 10.
+- Windows 10: flyouts there are not XAML-diagnosable in the same way, so the feature is hidden on Windows 10.
 - Known risks to handle and surface in the UI: antivirus heuristics may flag the attach (document it, sign releases),
   new Windows builds may change element names (styler logs unmatched selectors; selectors live in a data table
   `styler/selectors.json` so they can be updated without code changes).
-- Islet's own HUDs (volume, brightness, mic, battery…) still render in the island — they replace the Windows
+- Islet's own HUDs (volume, brightness, mic, battery…) still render in the island. They replace the Windows
   volume/brightness pop-up above the taskbar, which is hidden while Islet runs and restored on exit.
 - With Islet's own taskbar on, its bell/clock/tray buttons open these (restyled) Windows flyouts via the shell's own
   commands (e.g. `Win+N`, `Win+A` equivalents through `IApplicationActivationManager`/shell URIs), not our copies.
@@ -456,7 +472,7 @@ Rules:
   toggled on the window): every click goes to the window underneath (browser tab, title bar, caption buttons). The
   island only becomes interactive once the card is OPEN.
 - Hover intent is detected without taking input: while the pill is click-through we register Raw Input for the mouse
-  (`RegisterRawInputDevices` with `RIDEV_INPUTSINK` on our message window — no low-level hooks) only when the cursor is
+  (`RegisterRawInputDevices` with `RIDEV_INPUTSINK` on our message window, no low-level hooks) only when the cursor is
   near the top edge region, compare `GetCursorPos` against the pill rect, and open only when the pointer RESTS there:
   inside the rect for `open_delay_ms` with low velocity and **no mouse button pressed**. Any button press cancels the
   pending open (the user was clicking a tab). Over a maximized window / browser the delay is longer (+200 ms).
@@ -472,7 +488,7 @@ Rules:
 ## Settings window navigation order (fixed, NOT alphabetical)
 
 General, Accessibility, Appearance, Island, Taskbar, Panels, Widgets, Wallpaper, Calls, Streaming, Gaming,
-AI agents, Tools, Keys, About — in this order in every language (translations change labels, never the order).
+AI agents, Tools, Keys, About. This order holds in every language (translations change labels, never the order).
 A search box above the list filters settings across all pages.
 
 ## Names and trademarks
@@ -488,7 +504,7 @@ A search box above the list filters settings across all pages.
 The island always stays at the top centre. Two modes decide how it shares the top of the screen with windows:
 
 1. **Bar mode** (desktop like a menu-bar OS, but Windows-styled): Islet reserves a full-width top bar
-   (`SHAppBarMessage` ABE_TOP AppBar, height = pill height + gap, ~32–42 px at 100%) so maximized windows start BELOW
+   (`SHAppBarMessage` ABE_TOP AppBar, height = pill height + gap, ~32-42 px at 100%) so maximized windows start BELOW
    it and nothing is ever covered. The island sits in the centre of the bar. Left side: the focused app's icon + name
    and its menu items (read via UI Automation from the app's menu bar when it has a standard one; click opens that
    menu in the app; apps without one show just the name). Right side: status items (privacy dot, Wi-Fi, volume,
@@ -505,16 +521,16 @@ A mirror (front camera preview) reachable straight from the island: a camera but
 an optional hotkey; it opens a mirror view inside the card (rounded, flipped horizontally, aspect-fill, optional
 brightness boost "ring light" that brightens the card border). Media Foundation capture (`IMFSourceReader`, GPU
 surfaces when available) → D2D bitmap per frame at the camera's native rate. The camera is opened only while the
-mirror is visible and released the instant it closes (the green privacy dot shows while it runs — including ours).
+mirror is visible and released the instant it closes (the green privacy dot shows while it runs, including ours).
 Camera picker when several exist. Same component is reused by the Calls tab.
 
 ## Crash safety, watchdog and safe mode
 
 - **Watchdog:** `islet.exe` starts a tiny companion process (`islet.exe --watchdog`, no GPU, no COM, < 2 MB) that
   waits on the main process handle. If the main process exits abnormally (non-zero exit, unhandled exception,
-  hang > 10 s detected via a heartbeat event), the watchdog shows a native dialog (TaskDialogIndirect, Windows
-  style): "Islet stopped working" + short reason, buttons **Restart**, **Restart in safe mode**, **Close**, and a
-  link "Open log folder". Normal Quit tells the watchdog first, so no dialog.
+  hang > 30 s detected with `IsHungAppWindow`), the watchdog shows a native dialog (TaskDialogIndirect, Windows
+  style): "Islet stopped unexpectedly" + short reason, buttons **Restart**, **Safe mode**, **Close**, a "Show details"
+  expander (exit code, reason, log file) and a link "Open log". Normal Quit tells the watchdog first, so no dialog.
 - **Explorer / shell crash:** Islet listens for the `TaskbarCreated` broadcast and `explorer.exe` exits. When
   Explorer crashes or restarts, Islet re-attaches everything (AppBar, tray icon, taskbar, styler) automatically and
   shows a small notice on the island. If Explorer crashes twice within 2 minutes while the shell styler is attached,
@@ -524,23 +540,23 @@ Camera picker when several exist. Same component is reused by the Calls tab.
   shell styler not attached, Glass capture off (Black surface), CPU (WARP) rendering, own taskbar / Alt+Tab / Start off,
   Bar-mode AppBar off, hotkeys and hooks off, live wallpaper off, web tab/WebView2 off, HTTP/phone servers off,
   agent connectors untouched. The island shows a "Safe mode" badge; the settings window opens with a banner
-  "Islet started in safe mode — turn features back on one by one, or restart normally". Settings saved in safe
+  "Islet started in safe mode. Turn features back on one by one, or restart normally". Settings saved in safe
   mode are kept; the safe-mode overrides are never written to settings.json.
 - Logs: the panic hook and the watchdog write the reason + last 200 log lines to `%APPDATA%\Islet\crash\<time>.txt`.
 
-## Anti-cheat safety (Vanguard, Easy Anti-Cheat, BattlEye, FACEIT, Ricochet…) — hard rules
+## Anti-cheat safety (Vanguard, Easy Anti-Cheat, BattlEye, FACEIT, Ricochet…): hard rules
 
 Islet must be completely passive towards games. The gamer strip / FPS overlay and everything else obey:
 - **Never touch a game process:** no DLL injection, no hooking (no Present/DirectX/Vulkan hooks), no
   `OpenProcess` with VM_READ/VM_WRITE/CREATE_THREAD/DUP_HANDLE on any process except our own and the two shell hosts
   the styler attaches to. For names/paths/play time use `PROCESS_QUERY_LIMITED_INFORMATION` only.
 - **FPS comes from ETW** (Microsoft-Windows-DxgKrnl + Microsoft-Windows-DXGI present events, the PresentMon method),
-  a passive system trace that runs in our own process — the game is never opened or modified.
+  a passive system trace that runs in our own process; the game is never opened or modified.
 - **Overlay = our own separate window** (topmost, layered, click-through, `WS_EX_NOACTIVATE`), composited by DWM
   above a borderless/windowed game. Never a child of, or parented to, the game window; never `SetWindowLong` on game
   windows. In exclusive fullscreen nothing is drawn (we do not try to force it).
 - **No global hooks:** never `SetWindowsHookEx` with global WH_* hooks (they load our code into every GUI process,
-  including games). No `WH_KEYBOARD_LL`/`WH_MOUSE_LL` either — use `RegisterHotKey` and Raw Input.
+  including games). No `WH_KEYBOARD_LL`/`WH_MOUSE_LL` either; use `RegisterHotKey` and Raw Input.
   `SetWinEventHook` only with `WINEVENT_OUTOFCONTEXT`. No `SendInput` into games except PC Deck when the user
   explicitly drives it.
 - **Styler allow-list:** the XAML styler attaches ONLY to `ShellExperienceHost.exe` and `StartMenuExperienceHost.exe`
@@ -557,7 +573,7 @@ Islet must be completely passive towards games. The gamer strip / FPS overlay an
 
 "Fullscreen" = the foreground window covers the entire monitor rect (incl. the taskbar area), however it got there:
 F11 in any app, borderless-fullscreen windows, exclusive fullscreen, presentation mode, fullscreen video players.
-(Merely maximized windows are NOT fullscreen — they get the slim strip.) Each such window is a game or not:
+(Merely maximized windows are NOT fullscreen; they get the slim strip.) Each such window is a game or not:
 - **Fullscreen non-game** (any app that is not a game): the island hides. Only a
   **handle** remains: a short rounded bar (~4 px × ~120 px at 100%, semi-transparent, auto-contrast against the content
   below, dims further after 3 s idle) at the top centre. Clicking the handle (or resting on it for the open delay)

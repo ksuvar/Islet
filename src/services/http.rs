@@ -7,31 +7,59 @@
 //! - Local scope: bound to `127.0.0.1:<tools.port>` (default 47900) lazily, when the first local route is
 //!   registered, and closed again when the last one goes. Browsers are refused: any `Origin` or
 //!   `Sec-Fetch-*` header gets 403, and `Host` must be `127.0.0.1:<port>` / `localhost:<port>` (DNS rebinding).
-//! - LAN scope (opt-in, phone features): bound to `0.0.0.0:<panels.lan_port>` only while a LAN route exists.
+//! - LAN scope (only built with the `phone` Cargo feature; opt-in): bound to `0.0.0.0:<panels.lan_port>` only while a LAN route exists.
 //!   Phones ARE browsers, so the browser check does not apply there: LAN handlers must authenticate every
 //!   request themselves (pairing token) and never act on an unauthenticated one.
 //! - Limits: 16 KB of request head, per-route body limit, no chunked bodies, one request per connection, and
 //!   an overall deadline per connection (`deadline`: 10 s plus 1 s per 256 KB of declared body), so a client
-//!   trickling bytes cannot hold the server. Local connections are served one at a time on the accept thread;
+//!   trickling bytes cannot hold the server. No thread waits in accept(): a listening socket signals an event
+//!   (`WSAEventSelect`) that the shared system wait thread turns into non-blocking accepts. Local connections
+//!   are served one at a time on a short-lived "http" thread that ends when no connection is queued;
 //!   LAN connections get a short-lived thread each (at most `LAN_CONNS`), so a phone upload never blocks the
 //!   phone's next request.
-//!   shortcut: plain HTTP with buffered bodies; the phone features add TLS / streaming here when they need it.
-//! - A listener whose port is still held by a closing one retries the bind for a few seconds on its thread.
+//! - LAN connections may be wrapped (`set_lan_wrap`: the phone feature's TLS + network checks) and are
+//!   kept alive between requests (idle `KEEP_IDLE`, at most `KEEP_MAX` requests), so a phone's trackpad does
+//!   not pay a handshake per move. `Response::file` streams a file instead of buffering it.
+//!   shortcut: request bodies are buffered (per-route `max_body`); stream them if a route needs more.
+//! - A closed listener releases its port at once (the socket is closed when the listener is dropped).
 //! - Off entirely in safe mode.
 
 use crate::event::{Event, Sender};
 use crate::settings::Settings;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::collections::VecDeque;
+#[cfg(feature = "phone")]
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const MAX_HEAD: usize = 16 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// Concurrent LAN connections (one thread each).
+#[cfg(feature = "phone")]
 const LAN_CONNS: usize = 8;
+#[cfg(feature = "phone")]
 static LAN_LIVE: AtomicUsize = AtomicUsize::new(0);
+/// Keep-alive on the LAN: how long an idle connection waits for its next request, and how many it serves.
+const KEEP_IDLE: Duration = Duration::from_secs(5);
+const KEEP_MAX: usize = 200;
+
+/// A connection requests are read from and responses written to: plain TCP, or a wrapped (TLS) stream.
+pub trait Conn: Read + Write + Send {
+    fn set_read_timeout(&self, d: Option<Duration>) -> std::io::Result<()>;
+}
+
+impl Conn for TcpStream {
+    fn set_read_timeout(&self, d: Option<Duration>) -> std::io::Result<()> {
+        TcpStream::set_read_timeout(self, d)
+    }
+}
+
+/// Turns an accepted LAN socket into a [`Conn`] (TLS handshake, network checks) or refuses it (`Err`).
+/// Runs on the connection's own thread.
+#[cfg(feature = "phone")]
+pub type LanWrap = Arc<dyn Fn(TcpStream) -> std::io::Result<Box<dyn Conn>> + Send + Sync>;
 
 /// When a connection must be done: `TIMEOUT` plus 1 s per 256 KB of body.
 fn deadline(start: Instant, body: usize) -> Instant {
@@ -43,7 +71,25 @@ pub enum Scope {
     /// 127.0.0.1 only, browsers refused.
     Local,
     /// All interfaces, for phones on the same network; handlers authenticate.
+    #[cfg(feature = "phone")]
     Lan,
+}
+
+/// Every scope this build has, in listener order.
+const SCOPES: &[Scope] = &[
+    Scope::Local,
+    #[cfg(feature = "phone")]
+    Scope::Lan,
+];
+
+impl Scope {
+    /// Connections carry several requests (keep-alive): the LAN only.
+    fn keeps_alive(self) -> bool {
+        #[cfg(feature = "phone")]
+        return self == Scope::Lan;
+        #[cfg(not(feature = "phone"))]
+        false
+    }
 }
 
 #[allow(dead_code)] // fields are for route handlers
@@ -83,18 +129,24 @@ pub struct Response {
     pub body: Vec<u8>,
     /// Delivered to the UI thread after the response is written.
     pub event: Option<Event>,
+    /// Streamed as the body instead of `body` (404 when it cannot be opened).
+    pub file: Option<std::path::PathBuf>,
 }
 
 #[allow(dead_code)] // for route handlers
 impl Response {
     pub fn json(status: u16, v: &serde_json::Value) -> Self {
-        Self { status, content_type: "application/json", body: v.to_string().into_bytes(), event: None }
+        Self { status, content_type: "application/json", body: v.to_string().into_bytes(), event: None, file: None }
     }
     pub fn text(status: u16, s: &str) -> Self {
-        Self { status, content_type: "text/plain; charset=utf-8", body: s.as_bytes().to_vec(), event: None }
+        Self { status, content_type: "text/plain; charset=utf-8", body: s.as_bytes().to_vec(), event: None, file: None }
     }
     pub fn bytes(content_type: &'static str, body: Vec<u8>) -> Self {
-        Self { status: 200, content_type, body, event: None }
+        Self { status: 200, content_type, body, event: None, file: None }
+    }
+    /// Streams the file at `path` (read when the response is written, never buffered whole).
+    pub fn file(content_type: &'static str, path: std::path::PathBuf) -> Self {
+        Self { file: Some(path), ..Self::bytes(content_type, Vec::new()) }
     }
     /// `{"ok":true}` that delivers `ev` to the UI thread.
     pub fn event(ev: Event) -> Self {
@@ -112,9 +164,11 @@ struct Route {
     handler: Handler,
 }
 
+/// A bound socket. Dropping it unregisters the wait (after a running accept callback returns) and closes it.
 struct Listener {
     port: u16,
-    stop: Arc<AtomicBool>,
+    _wait: super::wait::Wait,
+    _sock: Arc<TcpListener>,
 }
 
 #[derive(Default)]
@@ -124,7 +178,10 @@ struct State {
     enabled: bool,
     ports: (u16, u16),
     local: Option<Listener>,
+    #[cfg(feature = "phone")]
     lan: Option<Listener>,
+    #[cfg(feature = "phone")]
+    lan_wrap: Option<LanWrap>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -155,6 +212,12 @@ pub fn unroute(scope: Scope, method: &'static str, prefix: &'static str) {
     });
 }
 
+/// Sets (or clears) the wrapper every new LAN connection goes through (TLS, network checks).
+#[cfg(feature = "phone")]
+pub fn set_lan_wrap(w: Option<LanWrap>) {
+    with(|s| s.lan_wrap = w);
+}
+
 /// Ports, safe mode and the event sender from the settings (called by `Services::sync`).
 pub fn configure(st: &Settings, out: &Sender) {
     with(|s| {
@@ -167,10 +230,18 @@ pub fn configure(st: &Settings, out: &Sender) {
 
 /// Binds / closes / re-binds listeners to match routes, ports and the enabled flag.
 fn reconcile(s: &mut State) {
-    for scope in [Scope::Local, Scope::Lan] {
-        let port = if scope == Scope::Local { s.ports.0 } else { s.ports.1 };
+    for &scope in SCOPES {
+        let port = match scope {
+            Scope::Local => s.ports.0,
+            #[cfg(feature = "phone")]
+            Scope::Lan => s.ports.1,
+        };
         let want = s.enabled && port != 0 && s.out.is_some() && s.routes.iter().any(|r| r.scope == scope);
-        let slot = if scope == Scope::Local { &mut s.local } else { &mut s.lan };
+        let slot = match scope {
+            Scope::Local => &mut s.local,
+            #[cfg(feature = "phone")]
+            Scope::Lan => &mut s.lan,
+        };
         if slot.as_ref().is_some_and(|l| !want || l.port != port) {
             stop(slot.take(), scope);
         }
@@ -182,52 +253,87 @@ fn reconcile(s: &mut State) {
 
 fn stop(l: Option<Listener>, scope: Scope) {
     if let Some(l) = l {
-        l.stop.store(true, Ordering::Release);
-        // Unblocks accept(); the thread sees the flag and drops the socket.
-        let _ = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, l.port)), Duration::from_millis(500));
-        crate::log_info!("http: {scope:?} listener on {} closed", l.port);
+        let port = l.port;
+        drop(l);
+        crate::log_info!("http: {scope:?} listener on {port} closed");
     }
 }
 
+/// Local connections waiting for the serving thread, and whether that thread runs.
+type Queue = Mutex<(VecDeque<TcpStream>, bool)>;
+
 fn bind(scope: Scope, port: u16) -> Option<Listener> {
+    use std::os::windows::io::AsRawSocket;
+    use windows::Win32::Networking::WinSock::{FD_ACCEPT, SOCKET, WSAEVENT, WSAEventSelect};
     let ip = if scope == Scope::Local { Ipv4Addr::LOCALHOST } else { Ipv4Addr::UNSPECIFIED };
-    let stop = Arc::new(AtomicBool::new(false));
-    let flag = stop.clone();
-    let name = if scope == Scope::Local { "http" } else { "http-lan" };
-    let r = std::thread::Builder::new().name(name.into()).spawn(move || {
-        // A listener closed a moment ago may still hold the port until its thread leaves accept().
-        let mut tries = 0;
-        let sock = loop {
-            match TcpListener::bind((ip, port)) {
-                Ok(s) => break s,
-                Err(e) if e.kind() == std::io::ErrorKind::AddrInUse && tries < 40 && !flag.load(Ordering::Acquire) => {
-                    tries += 1;
-                    std::thread::sleep(Duration::from_millis(250));
-                }
-                Err(e) => {
-                    crate::log_warn!("http: cannot listen on {ip}:{port}: {e}");
-                    return;
-                }
-            }
-        };
-        crate::log_info!("http: {scope:?} listener on {ip}:{port}");
-        for conn in sock.incoming() {
-            if flag.load(Ordering::Acquire) {
-                break;
-            }
-            let Ok(c) = conn else { continue };
-            if scope == Scope::Lan {
-                serve_lan(port, c);
-            } else {
-                serve(scope, port, c);
+    let sock = match TcpListener::bind((ip, port)) {
+        Ok(s) => Arc::new(s),
+        Err(e) => {
+            crate::log_warn!("http: cannot listen on {ip}:{port}: {e}");
+            return None;
+        }
+    };
+    let queue: Arc<Queue> = Arc::default();
+    let s = sock.clone();
+    let wait = super::wait::Wait::new(move || accept_all(scope, port, &s, &queue));
+    let wait = match wait {
+        Ok(w) if unsafe { WSAEventSelect(SOCKET(sock.as_raw_socket() as usize), Some(WSAEVENT(w.event.0 as isize)), FD_ACCEPT as i32) } == 0 => w,
+        _ => {
+            crate::log_warn!("http: cannot watch {ip}:{port}");
+            return None;
+        }
+    };
+    crate::log_info!("http: {scope:?} listener on {ip}:{port}");
+    Some(Listener { port, _wait: wait, _sock: sock })
+}
+
+/// On the system wait thread when the socket signals: takes every pending connection without blocking.
+/// LAN ones get their own thread; local ones queue for the single serving thread (started when idle).
+#[cfg_attr(not(feature = "phone"), allow(unused_variables))] // `scope` only picks the LAN path
+fn accept_all(scope: Scope, port: u16, sock: &TcpListener, queue: &Arc<Queue>) {
+    use std::os::windows::io::AsRawSocket;
+    use windows::Win32::Networking::WinSock::{SOCKET, WSAEventSelect};
+    while let Ok((c, peer)) = sock.accept() {
+        // An accepted socket inherits the listener's event selection and non-blocking mode: undo both.
+        unsafe { WSAEventSelect(SOCKET(c.as_raw_socket() as usize), None, 0) };
+        if c.set_nonblocking(false).is_err() {
+            continue;
+        }
+        #[cfg(feature = "phone")]
+        if scope == Scope::Lan {
+            serve_lan(port, c);
+            continue;
+        }
+        let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
+        q.0.push_back(c);
+        if q.1 {
+            continue;
+        }
+        let q2 = queue.clone();
+        let started = std::thread::Builder::new().name("http".into()).spawn(move || serve_queue(port, &q2));
+        match started {
+            Ok(_) => q.1 = true,
+            Err(e) => {
+                crate::log_warn!("http: thread not started for {peer}: {e}");
+                q.0.clear();
             }
         }
-    });
-    match r {
-        Ok(_) => Some(Listener { port, stop }),
-        Err(e) => {
-            crate::log_warn!("http: thread not started: {e}");
-            None
+    }
+}
+
+/// The local serving thread: one connection at a time, ends when the queue is empty.
+fn serve_queue(port: u16, queue: &Queue) {
+    loop {
+        let next = {
+            let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
+            let c = q.0.pop_front();
+            q.1 = c.is_some();
+            c
+        };
+        let Some(mut c) = next else { return };
+        if let Ok(peer) = c.peer_addr() {
+            let _ = c.set_write_timeout(Some(TIMEOUT));
+            serve(Scope::Local, port, &mut c, peer);
         }
     }
 }
@@ -238,6 +344,8 @@ struct Head {
     method: String,
     target: String,
     headers: Vec<(String, String)>,
+    /// HTTP/1.1 (keep-alive by default).
+    http11: bool,
 }
 
 impl Head {
@@ -269,7 +377,7 @@ fn parse_head(raw: &[u8]) -> Result<Head, (u16, &'static str)> {
         }
         headers.push((k.to_ascii_lowercase(), v.trim().to_string()));
     }
-    Ok(Head { method: method.to_string(), target: target.to_string(), headers })
+    Ok(Head { method: method.to_string(), target: target.to_string(), headers, http11: version == "HTTP/1.1" })
 }
 
 /// Local scope: refuse anything a browser sent (CSRF from web pages) and foreign Host names (DNS rebinding).
@@ -317,30 +425,57 @@ fn reason(status: u16) -> &'static str {
     }
 }
 
-fn write_response(c: &mut TcpStream, r: &Response) {
+/// Writes `r` (streaming `r.file`). Returns false when the connection cannot carry another request.
+fn write_response(c: &mut dyn Conn, r: &Response, keep: bool) -> bool {
+    let file = r.file.as_ref().map(|p| std::fs::File::open(p).and_then(|f| f.metadata().map(|m| (f, m.len()))));
+    if let Some(Err(_)) = file {
+        return write_response(c, &Response::text(404, "not found"), keep);
+    }
+    let len = match &file {
+        Some(Ok((_, n))) => *n,
+        _ => r.body.len() as u64,
+    };
     let head = format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: {}\r\n\r\n",
         r.status,
         reason(r.status),
         r.content_type,
-        r.body.len()
+        len,
+        if keep { "keep-alive" } else { "close" }
     );
-    let _ = c.write_all(head.as_bytes()).and_then(|_| c.write_all(&r.body)).and_then(|_| c.flush());
+    let mut ok = c.write_all(head.as_bytes()).is_ok();
+    ok = ok
+        && match file {
+            Some(Ok((f, n))) => std::io::copy(&mut f.take(n), c).is_ok_and(|w| w == n),
+            _ => c.write_all(&r.body).is_ok(),
+        };
+    ok && c.flush().is_ok()
 }
 
-fn fail(c: &mut TcpStream, status: u16, why: &str) {
-    write_response(c, &Response::text(status, why));
+fn fail(c: &mut dyn Conn, status: u16, why: &str) {
+    write_response(c, &Response::text(status, why), false);
 }
 
-/// A LAN connection on its own thread (or 503 when `LAN_CONNS` are busy).
+/// A LAN connection on its own thread. When `LAN_CONNS` are busy it is closed at once: this runs on the
+/// shared wait thread, and writing a reply to a client that does not read would stall it.
+#[cfg(feature = "phone")]
 fn serve_lan(port: u16, mut c: TcpStream) {
     if LAN_LIVE.fetch_add(1, Ordering::AcqRel) >= LAN_CONNS {
         LAN_LIVE.fetch_sub(1, Ordering::AcqRel);
-        let _ = c.set_write_timeout(Some(Duration::from_secs(1)));
-        return fail(&mut c, 503, "busy");
+        return;
     }
     let r = std::thread::Builder::new().name("http-lan-conn".into()).spawn(move || {
-        serve(Scope::Lan, port, c);
+        let _ = c.set_write_timeout(Some(TIMEOUT));
+        if let Ok(peer) = c.peer_addr() {
+            match with(|s| s.lan_wrap.clone()) {
+                Some(w) => {
+                    if let Ok(mut conn) = w(c) {
+                        serve(Scope::Lan, port, conn.as_mut(), peer);
+                    }
+                }
+                None => serve(Scope::Lan, port, &mut c, peer),
+            }
+        }
         LAN_LIVE.fetch_sub(1, Ordering::AcqRel);
     });
     if r.is_err() {
@@ -349,7 +484,7 @@ fn serve_lan(port: u16, mut c: TcpStream) {
 }
 
 /// `read` that fails with TimedOut once `until` has passed, however slowly the bytes trickle in.
-fn read_until(c: &mut TcpStream, buf: &mut [u8], until: Instant) -> std::io::Result<usize> {
+fn read_until(c: &mut dyn Conn, buf: &mut [u8], until: Instant) -> std::io::Result<usize> {
     let left = until.saturating_duration_since(Instant::now());
     if left.is_zero() {
         return Err(std::io::ErrorKind::TimedOut.into());
@@ -358,72 +493,111 @@ fn read_until(c: &mut TcpStream, buf: &mut [u8], until: Instant) -> std::io::Res
     c.read(buf)
 }
 
-/// Reads one request, routes it, writes the response, delivers the event.
-fn serve(scope: Scope, port: u16, mut c: TcpStream) {
-    let start = Instant::now();
-    let _ = c.set_write_timeout(Some(TIMEOUT));
-    let Ok(peer) = c.peer_addr() else { return };
-    // Head: read until the blank line, at most MAX_HEAD bytes.
+/// Serves requests on one connection: one on the local scope, several (keep-alive) on the LAN.
+fn serve(scope: Scope, port: u16, c: &mut dyn Conn, peer: SocketAddr) {
     let mut buf = Vec::with_capacity(1024);
+    for n in 0..KEEP_MAX {
+        let keep = serve_one(scope, port, c, peer, &mut buf, n > 0);
+        if !keep || !scope.keeps_alive() {
+            break;
+        }
+    }
+}
+
+/// Reads one request (`buf` holds bytes already received), routes it, writes the response, delivers the
+/// event. `again` = a kept-alive connection waiting for its next request (idle timeout ends it silently).
+/// Returns whether the connection may carry another request.
+fn serve_one(scope: Scope, port: u16, c: &mut dyn Conn, peer: SocketAddr, buf: &mut Vec<u8>, again: bool) -> bool {
+    let start = Instant::now();
+    // Head: read until the blank line, at most MAX_HEAD bytes.
     let mut chunk = [0u8; 2048];
+    let head_until = if again { start + KEEP_IDLE } else { deadline(start, 0) };
     let end = loop {
         if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
             break i;
         }
         if buf.len() > MAX_HEAD {
-            return fail(&mut c, 431, "request head too large");
+            fail(c, 431, "request head too large");
+            return false;
         }
-        match read_until(&mut c, &mut chunk, deadline(start, 0)) {
-            Ok(0) => return,
+        match read_until(c, &mut chunk, head_until) {
+            Ok(0) => return false,
             Ok(n) => buf.extend_from_slice(&chunk[..n]),
-            Err(_) => return fail(&mut c, 408, "timeout"),
+            Err(_) if again && buf.is_empty() => return false,
+            Err(_) => {
+                fail(c, 408, "timeout");
+                return false;
+            }
         }
     };
     let head = match parse_head(&buf[..end]) {
         Ok(h) => h,
-        Err((st, why)) => return fail(&mut c, st, why),
+        Err((st, why)) => {
+            fail(c, st, why);
+            return false;
+        }
     };
+    let mut body = buf.split_off(end + 4);
+    buf.clear();
     if scope == Scope::Local && !local_allowed(&head, port) {
-        return fail(&mut c, 403, "forbidden");
+        fail(c, 403, "forbidden");
+        return false;
     }
     if head.header("transfer-encoding").is_some() {
-        return fail(&mut c, 501, "chunked bodies are not supported; send Content-Length");
+        fail(c, 501, "chunked bodies are not supported; send Content-Length");
+        return false;
     }
     let (path, query) = head.target.split_once('?').unwrap_or((&head.target, ""));
     let (route, out) = with(|s| (find_route(&s.routes, scope, &head.method, path), s.out.clone()));
     let route = match route {
         Ok(r) => r,
-        Err(true) => return fail(&mut c, 405, "method not allowed"),
-        Err(false) => return fail(&mut c, 404, "not found"),
+        Err(true) => {
+            fail(c, 405, "method not allowed");
+            return false;
+        }
+        Err(false) => {
+            fail(c, 404, "not found");
+            return false;
+        }
     };
     let len = match head.header("content-length").map(|v| v.parse::<usize>()) {
         None => 0,
         Some(Ok(n)) => n,
-        Some(Err(_)) => return fail(&mut c, 400, "bad content-length"),
+        Some(Err(_)) => {
+            fail(c, 400, "bad content-length");
+            return false;
+        }
     };
     if len > route.max_body {
-        return fail(&mut c, 413, "body too large");
+        fail(c, 413, "body too large");
+        return false;
     }
-    let mut body = buf.split_off(end + 4);
     if body.len() > len {
-        body.truncate(len); // one request per connection: anything pipelined after it is ignored
+        // Bytes of a pipelined next request wait for the next round (keep-alive), or are dropped.
+        *buf = body.split_off(len);
     }
     if body.len() < len {
         let (mut got, until) = (body.len(), deadline(start, len));
         body.resize(len, 0);
         while got < len {
-            match read_until(&mut c, &mut body[got..], until) {
-                Ok(0) | Err(_) => return fail(&mut c, 408, "incomplete body"),
+            match read_until(c, &mut body[got..], until) {
+                Ok(0) | Err(_) => {
+                    fail(c, 408, "incomplete body");
+                    return false;
+                }
                 Ok(n) => got += n,
             }
         }
     }
+    let wants_close = head.header("connection").is_some_and(|v| v.eq_ignore_ascii_case("close"));
     let req = Request { method: head.method, path: path.to_string(), query: query.to_string(), headers: head.headers, body, peer };
     let mut resp = (route.handler)(&req);
-    write_response(&mut c, &resp);
+    let keep = scope.keeps_alive() && head.http11 && !wants_close && resp.status < 400;
+    let written = write_response(c, &resp, keep);
     if let (Some(ev), Some(out)) = (resp.event.take(), out) {
         out.send(ev);
     }
+    keep && written
 }
 
 #[cfg(test)]
@@ -480,6 +654,32 @@ mod tests {
         assert_eq!(deadline(t, 1 << 20), t + TIMEOUT + Duration::from_secs(4));
     }
 
+    #[cfg(feature = "phone")]
+    #[test]
+    fn lan_keeps_alive_and_streams_files() {
+        // Registered straight into the table: no listener is bound (no sender configured).
+        let file = std::env::temp_dir().join(format!("islet-http-test-{}.txt", std::process::id()));
+        std::fs::write(&file, b"hello file").unwrap();
+        let f2 = file.clone();
+        with(|s| {
+            s.routes.push(Arc::new(Route { scope: Scope::Lan, method: "GET", prefix: "/t-ka", max_body: 0, handler: Arc::new(|_: &Request| Response::text(200, "one")) }));
+            s.routes.push(Arc::new(Route { scope: Scope::Lan, method: "GET", prefix: "/t-file", max_body: 0, handler: Arc::new(move |_: &Request| Response::file("text/plain", f2.clone())) }));
+        });
+        let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let mut client = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        let (mut srv, peer) = l.accept().unwrap();
+        // Two pipelined requests, the second asks to close.
+        client.write_all(b"GET /t-ka HTTP/1.1\r\nHost: x\r\n\r\nGET /t-file HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").unwrap();
+        serve(Scope::Lan, 1, &mut srv, peer);
+        drop(srv);
+        let mut out = String::new();
+        client.read_to_string(&mut out).unwrap();
+        assert!(out.contains("Connection: keep-alive\r\n\r\none"), "{out}");
+        assert!(out.ends_with("Content-Length: 10\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\nhello file"), "{out}");
+        with(|s| s.routes.retain(|r| !r.prefix.starts_with("/t-")));
+        let _ = std::fs::remove_file(file);
+    }
+
     #[test]
     fn routes_by_prefix() {
         let r = |method, prefix| Arc::new(Route { scope: Scope::Local, method, prefix, max_body: 0, handler: Arc::new(|_: &Request| Response::text(200, "")) });
@@ -488,7 +688,41 @@ mod tests {
         assert_eq!(find_route(&routes, Scope::Local, "POST", "/agent/claude/x").unwrap().prefix, "/agent/claude");
         assert!(find_route(&routes, Scope::Local, "POST", "/agents").is_err_and(|e| !e));
         assert!(find_route(&routes, Scope::Local, "GET", "/agent").is_err_and(|e| e));
+        #[cfg(feature = "phone")]
         assert!(find_route(&routes, Scope::Lan, "GET", "/tile").is_err());
         assert!(prefix_matches("/", "/anything"));
+    }
+
+    /// The thread-less listener: connections signalled through the wait thread are served one after the
+    /// other, and dropping the listener frees the port.
+    #[test]
+    fn listener_serves_without_accept_thread() {
+        let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap().port();
+        with(|s| {
+            let handler: Handler = Arc::new(|r: &Request| Response::text(200, &r.query));
+            s.routes.push(Arc::new(Route { scope: Scope::Local, method: "GET", prefix: "/listener-test", max_body: 0, handler }));
+        });
+        let l = bind(Scope::Local, port).expect("bound");
+        let ask = move |n: u32| {
+            let mut c = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+            c.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            write!(c, "GET /listener-test?{n} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n").unwrap();
+            let mut s = String::new();
+            c.read_to_string(&mut s).unwrap();
+            s
+        };
+        for n in 0..3 {
+            let r = ask(n);
+            assert!(r.starts_with("HTTP/1.1 200") && r.ends_with(&n.to_string()), "{r}");
+        }
+        // Several at once: queued for the one serving thread.
+        let all: Vec<_> = (10..14).map(|n| std::thread::spawn(move || (n, ask(n)))).collect();
+        for h in all {
+            let (n, r) = h.join().unwrap();
+            assert!(r.ends_with(&n.to_string()), "{r}");
+        }
+        drop(l);
+        assert!(TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok(), "port released");
+        with(|s| s.routes.retain(|r| r.prefix != "/listener-test"));
     }
 }

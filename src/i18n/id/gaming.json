@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "Izinkan",
+  "s.gaming.fps_counter": "Penghitung FPS",
+  "s.gaming.fps_counter.hint": "Menghitung frame butuh izin Windows satu kali (grup Performance Log Users). Izinkan menanyakannya sekali dan berlaku setelah Anda keluar lalu masuk lagi.",
+  "gaming.notice.permission_title": "FPS butuh izin satu kali",
+  "gaming.notice.permission_body": "Buka Pengaturan > Game, lalu tekan Izinkan di samping Penghitung FPS.",
+  "gaming.notice.ready_title": "Penghitung FPS siap",
+  "gaming.notice.ready_body": "Islet sudah bisa membaca peristiwa frame Windows.",
+  "gaming.notice.allowed_title": "Penghitung FPS diizinkan",
+  "gaming.notice.allowed_body": "Keluar dari Windows lalu masuk lagi sekali; setelah itu strip menghitung frame.",
+  "gaming.notice.failed_title": "Izin tidak ditambahkan",
+  "gaming.notice.failed_body": "Tidak ada yang berubah. Anda bisa mencoba lagi di Pengaturan > Game."
+}

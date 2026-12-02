@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "許可",
+  "s.gaming.fps_counter": "FPS カウンター",
+  "s.gaming.fps_counter.hint": "フレームを数えるには Windows の許可が 1 回必要です (Performance Log Users グループ)。「許可」は 1 回だけ確認し、サインアウトして再度サインインすると有効になります。",
+  "gaming.notice.permission_title": "FPS には 1 回だけ許可が必要です",
+  "gaming.notice.permission_body": "設定 > ゲーム を開き、FPS カウンターの横の「許可」を押してください。",
+  "gaming.notice.ready_title": "FPS カウンターの準備ができました",
+  "gaming.notice.ready_body": "Islet はすでに Windows のフレームイベントを読み取れます。",
+  "gaming.notice.allowed_title": "FPS カウンターを許可しました",
+  "gaming.notice.allowed_body": "Windows から一度サインアウトして再度サインインすると、ストリップがフレームを数えます。",
+  "gaming.notice.failed_title": "許可を追加できませんでした",
+  "gaming.notice.failed_body": "何も変更されていません。設定 > ゲーム でもう一度お試しください。"
+}

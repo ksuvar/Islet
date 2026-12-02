@@ -1,0 +1,19 @@
+{
+  "tb.pin": "Pin to taskbar",
+  "tb.unpin": "Unpin from taskbar",
+  "tb.new_window": "New window",
+  "tb.close": "Close window",
+  "tb.close_all": "Close all windows",
+  "tb.settings": "Taskbar settings",
+  "start.search": "Type to search apps",
+  "start.pinned": "Pinned",
+  "start.all": "All apps",
+  "start.none": "No apps match",
+  "start.power": "Power",
+  "start.lock": "Lock",
+  "start.sleep": "Sleep",
+  "start.sign_out": "Sign out",
+  "start.restart": "Restart",
+  "start.shut_down": "Shut down",
+  "start.open": "Open"
+}

@@ -36,11 +36,17 @@
   "notice.shell_restarted": "Windows shell restarted",
   "notice.shell_restarted_body": "Tray icon and bar are back",
   "island.safe_badge": "Safe mode",
-  "watchdog.crashed": "Islet stopped working",
+  "watchdog.crashed": "Islet stopped unexpectedly",
   "watchdog.hung": "Islet is not responding",
-  "watchdog.hang_reason": "It has not responded for more than 10 seconds.",
+  "watchdog.hang_reason": "It has not responded for more than 30 seconds.",
   "watchdog.loop": "It stopped several times in a row, so it will start in safe mode next time.",
   "watchdog.restart": "Restart",
-  "watchdog.restart_safe": "Restart in safe mode",
-  "watchdog.log_link": "Open log folder"
+  "watchdog.restart_safe": "Safe mode",
+  "watchdog.log_link": "Open log",
+  "watchdog.crashed_body": "Restart Islet, or try safe mode if this keeps happening.",
+  "watchdog.details_show": "Show details",
+  "watchdog.details_hide": "Hide details",
+  "watchdog.detail_code": "Exit code",
+  "watchdog.detail_reason": "Reason",
+  "watchdog.detail_log": "Log file"
 }

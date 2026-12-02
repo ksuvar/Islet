@@ -1,9 +1,26 @@
-//! OLED black (`Surface::PureBlack`): pure #000, no grey fills (outlines instead), dimmed static text, and a
-//! slow 1-2 px orbit of the island and its static content against burn-in (`appearance.oled_pixel_shift`).
+//! OLED black (`Surface::PureBlack`): pure #000, no grey fills (outlines instead), dimmed static text, a
+//! slow 1-2 px orbit of the island and its static content against burn-in (`appearance.oled_pixel_shift`),
+//! and an optional dim after idle (`appearance.oled_auto_dim_min`, driven by `live::Surfaces`).
 
 use super::{Backdrop, Material, Palette, accent, dark_palette};
 use crate::gfx::draw::{Canvas, Color};
 use crate::settings::{Settings, Surface};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Idle dim is on (UI thread state; an atomic only to avoid `static mut`).
+static DIMMED: AtomicBool = AtomicBool::new(false);
+/// Content brightness while dimmed.
+const DIM: f32 = 0.35;
+
+/// Sets the idle dim; true when it changed (redraw).
+pub(super) fn set_dimmed(on: bool) -> bool {
+    DIMMED.swap(on, Ordering::Relaxed) != on
+}
+
+/// The palette with every colour's alpha scaled by `k`.
+fn dimmed(p: Palette, k: f32) -> Palette {
+    Palette { fg: p.fg.alpha(k), fg2: p.fg2.alpha(k), fg3: p.fg3.alpha(k), hairline: p.hairline.alpha(k), accent: p.accent.alpha(k), ..p }
+}
 
 /// Minutes per orbit step: each step moves 1 px, one full orbit takes 8 steps (24 min).
 const STEP_SECS: u64 = 180;
@@ -20,10 +37,12 @@ impl Material for Oled {
         Surface::PureBlack
     }
     fn palette(&self) -> Palette {
-        self.pal
+        if DIMMED.load(Ordering::Relaxed) { dimmed(self.pal, DIM) } else { self.pal }
     }
     fn paint(&mut self, c: &mut Canvas, b: &Backdrop) {
         c.fill_geometry(b.shape, Color::BLACK);
+        // An outline instead of a lighter fill shows the shape against a black desktop.
+        c.stroke_geometry(b.shape, self.palette().hairline, 1.0);
     }
     fn pixel_shift(&self, unix_secs: u64) -> Option<(f32, f32)> {
         self.shift.then(|| orbit(unix_secs))
@@ -39,6 +58,7 @@ pub(super) fn make(s: &Settings, _kind: Surface) -> Box<dyn Material> {
     pal.oled = true;
     pal.control = Color::CLEAR;
     pal.fg = Color::WHITE.alpha(0.86);
+    pal.hairline = Color::WHITE.alpha(0.16);
     Box::new(Oled { pal, shift: s.appearance.oled_pixel_shift })
 }
 
@@ -54,5 +74,23 @@ mod tests {
             assert!((0.0..=2.0).contains(&a.0) && (0.0..=2.0).contains(&a.1));
         }
         assert_eq!(orbit(0), orbit(STEP_SECS - 1));
+    }
+
+    #[test]
+    fn orbit_visits_every_offset_within_one_cycle() {
+        let cycle = STEP_SECS * ORBIT.len() as u64;
+        assert_eq!(orbit(cycle + 5), orbit(5), "repeats every 24 min");
+        let mut seen: Vec<(f32, f32)> = (0..ORBIT.len() as u64).map(|i| orbit(i * STEP_SECS)).collect();
+        seen.dedup();
+        assert_eq!(seen.len(), ORBIT.len(), "never sits still for two steps");
+    }
+
+    #[test]
+    fn dimming_scales_content_not_the_flags() {
+        let p = make(&Settings::default(), Surface::PureBlack).palette();
+        let d = dimmed(p, DIM);
+        assert!((d.fg.a - p.fg.a * DIM).abs() < 1e-6 && (d.accent.a - p.accent.a * DIM).abs() < 1e-6);
+        assert!(d.oled && d.control == Color::CLEAR);
+        assert!(set_dimmed(true) && !set_dimmed(true) && set_dimmed(false));
     }
 }

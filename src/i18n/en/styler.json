@@ -1,0 +1,8 @@
+{
+  "h.windows_panels.hint": "Some antivirus tools may flag how Islet styles Windows panels. Nothing is changed on disk.",
+  "styler.crash_heading": "Explorer keeps restarting",
+  "styler.crash_body": "Explorer restarted twice in two minutes while Islet was styling Windows panels. Styling is off for now and the panels are back to normal.",
+  "styler.restart_explorer": "Restart Explorer",
+  "styler.keep_off": "Keep styling off",
+  "styler.safe_mode": "Restart Islet in safe mode"
+}

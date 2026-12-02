@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "Povolit",
+  "s.gaming.fps_counter": "Počítadlo FPS",
+  "s.gaming.fps_counter.hint": "Počítání snímků potřebuje jednorázové oprávnění Windows (skupina Uživatelé protokolu výkonu). Povolit se zeptá jednou a projeví se po odhlášení a novém přihlášení.",
+  "gaming.notice.permission_title": "FPS potřebují jednorázové oprávnění",
+  "gaming.notice.permission_body": "Otevřete Nastavení > Hry a stiskněte Povolit vedle Počítadla FPS.",
+  "gaming.notice.ready_title": "Počítadlo FPS je připravené",
+  "gaming.notice.ready_body": "Islet už umí číst události snímků Windows.",
+  "gaming.notice.allowed_title": "Počítadlo FPS povoleno",
+  "gaming.notice.allowed_body": "Jednou se odhlaste z Windows a znovu přihlaste; pak bude pruh počítat snímky.",
+  "gaming.notice.failed_title": "Oprávnění nebylo přidáno",
+  "gaming.notice.failed_body": "Nic se nezměnilo. Můžete to zkusit znovu v Nastavení > Hry."
+}

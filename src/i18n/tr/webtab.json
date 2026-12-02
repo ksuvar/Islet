@@ -1,0 +1,20 @@
+{
+  "s.panels.web_extensions.hint": "Chrome Web Mağazası uzantı kimliği veya paketlenmemiş bir uzantının klasörü, her satıra bir tane.",
+  "tab.web": "Web",
+  "web.close": "Kapat",
+  "web.no_webview": "WebView2 yüklü değil",
+  "web.safe_mode": "Güvenli modda kullanılamaz",
+  "web.hint": "Herhangi bir sayfayı tek tıkla açmak için sabitleyin. Daha fazlası için karta sağ tıklayın.",
+  "web.ext_failed": "Uzantı yüklenemedi: {name}",
+  "web.add_card": "Site ekle",
+  "web.drag": "Taşı",
+  "web.back": "Geri",
+  "web.address": "Arayın ya da bir adres yazın",
+  "web.popout": "Ayır: ada kapanınca açık kalır",
+  "web.add_site": "Site ekle",
+  "web.pinned": "Eklendi",
+  "web.minimize": "Simge durumuna küçült",
+  "web.open_browser": "Tarayıcıda aç",
+  "web.rename": "Yeniden adlandır",
+  "web.remove": "Kaldır"
+}

@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "Permitir",
+  "s.gaming.fps_counter": "Contador de FPS",
+  "s.gaming.fps_counter.hint": "Contar fotogramas requiere un permiso único de Windows (grupo Usuarios del registro de rendimiento). Permitir lo pide una vez y se aplica tras cerrar sesión y volver a entrar.",
+  "gaming.notice.permission_title": "Los FPS necesitan un permiso único",
+  "gaming.notice.permission_body": "Abre Configuración > Juegos y pulsa Permitir junto a Contador de FPS.",
+  "gaming.notice.ready_title": "El contador de FPS está listo",
+  "gaming.notice.ready_body": "Islet ya puede leer los eventos de fotogramas de Windows.",
+  "gaming.notice.allowed_title": "Contador de FPS permitido",
+  "gaming.notice.allowed_body": "Cierra sesión en Windows y vuelve a entrar una vez; después la franja contará los fotogramas.",
+  "gaming.notice.failed_title": "Permiso no añadido",
+  "gaming.notice.failed_body": "No ha cambiado nada. Puedes volver a intentarlo en Configuración > Juegos."
+}

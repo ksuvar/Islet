@@ -1,0 +1,8 @@
+# Link the C runtime statically into everything built from this repo (the app, styler/ and setup/), so
+# users need no Visual C++ Redistributable. Only Windows system DLLs remain in the import tables.
+# Cargo reads this file for any build started inside the repo folder (tools/build.ps1 runs from the root).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

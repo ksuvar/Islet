@@ -1,0 +1,16 @@
+{
+  "uninstall.menu": "Islet'i kaldır…",
+  "uninstall.heading": "Islet kaldırılsın mı?",
+  "uninstall.body_installed": "Islet kapanır, Windows'u eski haline getirir ve dosyalarını, kısayollarını ve başlangıç kaydını siler.",
+  "uninstall.body_portable": "Islet kapanır, Windows'u eski haline getirir ve {dir} içindeki dosyalarını siler.",
+  "uninstall.delete_settings": "Ayarlarımı da sil",
+  "uninstall.button": "Kaldır",
+  "uninstall.settings_button": "Islet'i kaldır",
+  "uninstall.row": "Islet'i bu bilgisayardan kaldır",
+  "uninstall.row.hint": "Islet Windows'u eski haline getirir ve eklediği her şeyi siler. Ayarlarının kalıp kalmayacağını sen seçersin.",
+  "uninstall.failed": "Kaldırma programı başlatılamadı",
+  "uninstall.failed_body": "Islet'i Ayarlar > Uygulamalar'dan kaldır.",
+  "uninstall.body_shared": "Ayarların kalır, çünkü kurulu Islet de onları kullanıyor.",
+  "uninstall.manual": "Islet'i elle sil",
+  "uninstall.manual_body": "Islet kendi dosyalarını silemedi. Islet'ten çık, sonra onu {dir} içinden sil."
+}

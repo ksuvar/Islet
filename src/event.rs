@@ -158,10 +158,21 @@ pub struct AgentEvent {
     /// Connector id: "claude", "codex", "t3", "gemini", custom name...
     pub agent: String,
     pub session: String,
-    /// "start" | "working" | "needs_input" | "done" | "end" (connectors may add more).
+    /// "start" | "prompt" | "tool" | "working" | "needs_input" | "done" | "end" (see `services::agents::payload`).
     pub kind: String,
     pub text: String,
     pub cwd: String,
+    /// Tool in use ("Bash", "Edit", ...).
+    pub tool: String,
+    /// File being edited / command being run by `tool`.
+    pub detail: String,
+    /// Session title when the agent names it.
+    pub title: String,
+    /// Window to focus for this session (terminal, editor or host app; 0 = unknown) and its process.
+    pub hwnd: isize,
+    pub pid: u32,
+    /// The app the agent runs inside when it is not a plain terminal ("t3"), "" otherwise.
+    pub host: String,
 }
 
 /// Cloneable, `Send` handle for service threads: queues an event and wakes the UI thread.

@@ -47,22 +47,30 @@ fn group_name() -> Option<String> {
     Some(String::from_utf16_lossy(&name[..n as usize]))
 }
 
-/// `net localgroup` arguments; None when a name could break the quoting.
-pub fn net_args(group: &str, domain: &str, user: &str) -> Option<String> {
+/// `net localgroup` arguments, `op` = "/add" or "/delete"; None when a name could break the quoting.
+pub fn net_args(group: &str, domain: &str, user: &str, op: &str) -> Option<String> {
     let bad = |s: &str| s.is_empty() || s.contains(['"', '\0', '\r', '\n']);
     if bad(group) || bad(user) || domain.contains(['"', '\0', '\r', '\n']) {
         return None;
     }
     let who = if domain.is_empty() { user.to_string() } else { format!("{domain}\\{user}") };
-    Some(format!("localgroup \"{group}\" \"{who}\" /add"))
+    Some(format!("localgroup \"{group}\" \"{who}\" {op}"))
+}
+
+/// Written when Islet added the user to the group, so uninstall can take them out again (`undo`).
+fn marker() -> std::path::PathBuf {
+    crate::log::data_dir().join("perf-log-users.added")
 }
 
 /// Asks (UAC) to add the signed-in user to the group, on a short-lived thread; the answer arrives as
 /// `Event::Custom(RESULT, bool)`.
 pub fn request(out: Sender) {
     let spawned = std::thread::Builder::new().name("gaming-perm".into()).spawn(move || {
-        let ok = add_user();
+        let ok = run_net("/add");
         crate::log_info!("gaming: performance log users request: {ok}");
+        if ok && let Err(e) = std::fs::write(marker(), b"") {
+            crate::log_warn!("gaming: {}: {e}", marker().display());
+        }
         out.send(Event::Custom(RESULT, serde_json::Value::Bool(ok)));
     });
     if let Err(e) = spawned {
@@ -70,9 +78,20 @@ pub fn request(out: Sender) {
     }
 }
 
-fn add_user() -> bool {
+/// Uninstall: when Islet added the user to the group, asks (UAC) to remove them again. Blocks up to a
+/// minute, so not on the UI thread. The marker goes either way: a "no" is not asked again.
+pub fn undo() {
+    if !marker().is_file() {
+        return;
+    }
+    let ok = run_net("/delete");
+    crate::log_info!("uninstall: performance log users removed: {ok}");
+    let _ = std::fs::remove_file(marker());
+}
+
+fn run_net(op: &str) -> bool {
     let env = |k| std::env::var(k).unwrap_or_default();
-    let Some(args) = group_name().and_then(|g| net_args(&g, &env("USERDOMAIN"), &env("USERNAME"))) else { return false };
+    let Some(args) = group_name().and_then(|g| net_args(&g, &env("USERDOMAIN"), &env("USERNAME"), op)) else { return false };
     let mut sys = [0u16; 260];
     let n = unsafe { GetSystemDirectoryW(Some(&mut sys)) } as usize;
     if n == 0 || n >= sys.len() {
@@ -113,10 +132,10 @@ mod tests {
 
     #[test]
     fn net_arguments_are_quoted_and_checked() {
-        assert_eq!(net_args("Performance Log Users", "PC", "Sam").as_deref(), Some("localgroup \"Performance Log Users\" \"PC\\Sam\" /add"));
-        assert_eq!(net_args("Group", "", "Sam").as_deref(), Some("localgroup \"Group\" \"Sam\" /add"));
-        assert_eq!(net_args("Group", "PC", "a\" /delete \"b"), None);
-        assert_eq!(net_args("", "PC", "Sam"), None);
-        assert_eq!(net_args("Group", "PC", ""), None);
+        assert_eq!(net_args("Performance Log Users", "PC", "Sam", "/add").as_deref(), Some("localgroup \"Performance Log Users\" \"PC\\Sam\" /add"));
+        assert_eq!(net_args("Group", "", "Sam", "/delete").as_deref(), Some("localgroup \"Group\" \"Sam\" /delete"));
+        assert_eq!(net_args("Group", "PC", "a\" /delete \"b", "/add"), None);
+        assert_eq!(net_args("", "PC", "Sam", "/add"), None);
+        assert_eq!(net_args("Group", "PC", "", "/add"), None);
     }
 }

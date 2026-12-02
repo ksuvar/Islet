@@ -312,3 +312,33 @@ mod tests {
         assert!(b.value > 0.9, "decay too fast: {}", b.value);
     }
 }
+
+/// Release opt-level check (Cargo.toml uses "s"): run with an optimized test profile and `--ignored
+/// --nocapture` at opt-level 3 and "s" and compare. Measured: FFT equal or faster at "s", a spring step
+/// about 12 ns either way.
+#[cfg(test)]
+mod opt_level_bench {
+    #[test]
+    #[ignore]
+    fn frame_math() {
+        use std::hint::black_box;
+        let t = std::time::Instant::now();
+        let mut a = super::Analyzer::new(48000.0);
+        let mut acc = 0.0f32;
+        for i in 0..48000 * 20 {
+            if let Some(b) = a.push(black_box((i as f32 * 0.05).sin())) {
+                acc += b[0];
+            }
+        }
+        let fft = t.elapsed();
+        let t = std::time::Instant::now();
+        let cfg = crate::gfx::anim::SpringCfg::critical(300.0);
+        let mut s = crate::gfx::anim::Spring::new(0.0, 0.25);
+        for i in 0..2_000_000 {
+            s.set(black_box((i % 2) as f32 * 100.0));
+            s.step(black_box(1.0 / 144.0), cfg);
+        }
+        let spring = t.elapsed();
+        println!("BENCH fft20s={:?} spring2M={:?} {}", fft, spring, acc + s.value);
+    }
+}

@@ -39,6 +39,20 @@ pub fn register_all() -> Vec<Box<dyn Feature>> {
         Box::new(crate::settings_ui::SettingsUi),
         Box::new(crate::services::gaming::Gaming::default()),
         Box::new(crate::services::capture::Capture::default()),
+        Box::new(crate::gfx::material::Surfaces::default()),
+        Box::new(crate::island::tabs::clipboard::ClipboardHistory::default()),
+        Box::new(crate::services::agents::Agents::default()),
+        Box::new(crate::services::hotkeys::Hotkeys::default()),
+        Box::new(crate::services::actions::Actions),
+        #[cfg(feature = "phone")]
+        Box::new(crate::services::phone::PhoneLink::default()),
+        Box::new(crate::services::obs::Obs::default()),
+        Box::new(crate::services::chat::Chat::default()),
+        Box::new(crate::services::styler::Styler::default()),
+        Box::new(crate::services::wallpaper::Wallpaper::default()),
+        Box::new(crate::services::update::Updater::default()),
+        Box::new(crate::settings_ui::open_anim::OpenAnim::default()),
+        Box::new(crate::uninstall::Uninstall),
         // more features: one line each
     ];
     crate::huds::register(&mut f);
@@ -129,6 +143,8 @@ fn trim(gpu: &Gpu) {
             d.ClearResources(0);
         }
         use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+        // Coalesces and decommits free heap blocks, so private bytes drop too, not only the working set.
+        let _ = windows::Win32::System::Memory::HeapCompact(windows::Win32::System::Memory::GetProcessHeap().unwrap_or_default(), Default::default());
         let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
     }
     crate::trace!("trim");
@@ -220,6 +236,16 @@ impl Ctx {
     pub fn request_frame(&mut self) {
         self.frame = true;
         self.redraw = true;
+    }
+
+    /// Runs `f` and tells whether it called `request_frame` (hosts of their own windows use this to see which
+    /// child asked); a request made before `f` stays pending.
+    pub fn asked_frame(&mut self, f: impl FnOnce(&mut Ctx)) -> bool {
+        let before = std::mem::take(&mut self.redraw);
+        f(self);
+        let asked = self.redraw;
+        self.redraw |= before;
+        asked
     }
 
     /// True once per requested redraw (the island takes it at the start of a frame).
@@ -494,14 +520,18 @@ impl App {
             }
             UiMsg::Tray(WM_LBUTTONUP) => self.dispatch(Event::Action(Action::ToggleCard)),
             UiMsg::Tray(WM_RBUTTONUP) => {
-                if let Some(a) = shell::main_menu(self.ctx.hwnd, self.ctx.island.is_hidden()) {
+                if let Some(a) = shell::main_menu(self.ctx.hwnd, self.ctx.island.is_hidden(), &self.ctx.settings) {
                     self.dispatch(Event::Action(a));
                 }
             }
             UiMsg::Tray(_) => {}
             UiMsg::Argv(args) => self.dispatch(Event::Argv(args)),
             UiMsg::Display => self.island.display_changed(&mut self.ctx),
-            UiMsg::SystemSettings => self.island.system_settings_changed(&mut self.ctx),
+            UiMsg::SystemSettings => {
+                self.island.system_settings_changed(&mut self.ctx);
+                // Accent / light-dark / theme changes for features that follow Windows (e.g. the styler).
+                self.dispatch(Event::Custom("system.settings", serde_json::Value::Null));
+            }
             UiMsg::TaskbarCreated => {
                 if let Some(t) = &mut self.tray {
                     t.add();

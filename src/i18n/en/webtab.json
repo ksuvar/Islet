@@ -1,0 +1,20 @@
+{
+  "s.panels.web_extensions.hint": "A Chrome Web Store extension id or the folder of an unpacked extension, one per line.",
+  "tab.web": "Web",
+  "web.close": "Close",
+  "web.no_webview": "WebView2 is not installed",
+  "web.safe_mode": "Not available in safe mode",
+  "web.hint": "Pin any page for one click access. Right click a card for more.",
+  "web.ext_failed": "Extension not loaded: {name}",
+  "web.add_card": "Add a site",
+  "web.drag": "Move",
+  "web.back": "Back",
+  "web.address": "Search or type an address",
+  "web.popout": "Pop out: stays open when the island closes",
+  "web.add_site": "Add site",
+  "web.pinned": "Added",
+  "web.minimize": "Minimize",
+  "web.open_browser": "Open in browser",
+  "web.rename": "Rename",
+  "web.remove": "Remove"
+}

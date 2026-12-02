@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "Erlauben",
+  "s.gaming.fps_counter": "FPS-Zähler",
+  "s.gaming.fps_counter.hint": "Zum Zählen der Frames ist einmalig eine Windows-Berechtigung nötig (Gruppe „Leistungsprotokollbenutzer“). „Erlauben“ fragt einmal und wirkt nach dem Ab- und Wiederanmelden.",
+  "gaming.notice.permission_title": "FPS brauchen eine einmalige Berechtigung",
+  "gaming.notice.permission_body": "Öffne Einstellungen > Gaming und klicke neben „FPS-Zähler“ auf „Erlauben“.",
+  "gaming.notice.ready_title": "FPS-Zähler ist bereit",
+  "gaming.notice.ready_body": "Islet kann die Frame-Ereignisse von Windows bereits lesen.",
+  "gaming.notice.allowed_title": "FPS-Zähler erlaubt",
+  "gaming.notice.allowed_body": "Melde dich einmal bei Windows ab und wieder an; dann zählt der Streifen die Frames.",
+  "gaming.notice.failed_title": "Berechtigung nicht hinzugefügt",
+  "gaming.notice.failed_body": "Nichts wurde geändert. Du kannst es unter Einstellungen > Gaming erneut versuchen."
+}

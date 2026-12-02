@@ -1,0 +1,65 @@
+<!doctype html>
+<html data-theme="{{theme}}" lang="{{lang}}">
+<meta charset="utf-8">
+<style>
+:root { color-scheme: dark; --bg: #202020; --fg: #ffffff; --fg2: #c5c5c5; --ctl: rgba(255,255,255,.06); --hov: rgba(255,255,255,.08); --prs: rgba(255,255,255,.04); --line: rgba(255,255,255,.09); --acc: #60cdff; }
+html[data-theme=light] { color-scheme: light; --bg: #f3f3f3; --fg: #1b1b1b; --fg2: #5d5d5d; --ctl: rgba(255,255,255,.75); --hov: rgba(0,0,0,.05); --prs: rgba(0,0,0,.03); --line: rgba(0,0,0,.09); --acc: #005fb8; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font: 12px "Segoe UI Variable Text", "Segoe UI", sans-serif; user-select: none; }
+body { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 4px; border-bottom: 1px solid var(--line); }
+button { flex: none; height: 32px; min-width: 32px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--fg); font: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+button:hover { background: var(--hov); }
+button:active { background: var(--prs); color: var(--fg2); }
+button:disabled { opacity: .4; background: transparent; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.i { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 14px; font-weight: normal; }
+#grip { min-width: 18px; padding: 0; color: var(--fg2); cursor: move; }
+#grip:hover, #grip:active { background: transparent; }
+input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-bottom-color: var(--fg2); border-radius: 4px; background: var(--ctl); color: var(--fg); font: inherit; }
+input:focus { outline: none; border-bottom: 2px solid var(--acc); }
+input::placeholder { color: var(--fg2); }
+#pop.on { color: var(--acc); }
+#pin { padding: 0 10px; }
+#pin.done { color: var(--acc); }
+@media (prefers-reduced-motion: no-preference) { button { transition: background .08s; } }
+</style>
+<body>
+<button id="grip" class="i" title="{{drag}}" aria-label="{{drag}}" tabindex="-1">&#xE76F;</button>
+<button id="back" class="i" title="{{back}}" aria-label="{{back}}" disabled>&#xE72B;</button>
+<input id="addr" type="text" spellcheck="false" autocomplete="off" placeholder="{{address}}" aria-label="{{address}}" {{autofocus}}>
+<button id="pop" class="i" title="{{popout}}" aria-label="{{popout}}" aria-pressed="false">&#xE8A7;</button>
+<button id="pin" title="{{add_site}}" data-add="{{add_site}}" data-pinned="{{pinned}}" disabled><span class="i">&#xE710;</span><span id="pinl">{{add_site}}</span></button>
+<button id="min" class="i" title="{{minimize}}" aria-label="{{minimize}}">&#xE921;</button>
+<button id="close" class="i" title="{{close}}" aria-label="{{close}}">&#xE8BB;</button>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const post = (o) => window.chrome.webview.postMessage(o);
+const addr = $("addr");
+let url = "";
+$("grip").addEventListener("mousedown", (e) => { if (e.button === 0) { e.preventDefault(); post({ op: "drag" }); } });
+for (const id of ["back", "pop", "pin", "min", "close"]) $(id).addEventListener("click", () => post({ op: id }));
+addr.addEventListener("focus", () => addr.select());
+addr.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && addr.value.trim()) { post({ op: "go", text: addr.value }); }
+  else if (e.key === "Escape") { addr.value = url; addr.blur(); e.stopPropagation(); }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.activeElement !== addr) post({ op: "close" }); });
+window.chrome.webview.addEventListener("message", (e) => {
+  const m = e.data || {};
+  if (m.op === "state") {
+    url = m.url || "";
+    if (document.activeElement !== addr) addr.value = url;
+    $("back").disabled = !m.back;
+    $("pin").disabled = !m.web;
+    $("pin").classList.toggle("done", !!m.pinned);
+    $("pinl").textContent = m.pinned ? $("pin").dataset.pinned : $("pin").dataset.add;
+    $("pop").classList.toggle("on", !!m.popped);
+    $("pop").setAttribute("aria-pressed", String(!!m.popped));
+  } else if (m.op === "focus") {
+    addr.focus();
+  }
+});
+</script>
+</body>
+</html>

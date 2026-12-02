@@ -1,0 +1,17 @@
+{
+  "gaming.fps": "FPS",
+  "gaming.cpu": "CPU",
+  "gaming.gpu": "GPU",
+  "gaming.ram": "RAM",
+  "gaming.allow": "Autoriser",
+  "s.gaming.fps_counter": "Compteur de FPS",
+  "s.gaming.fps_counter.hint": "Compter les images demande une autorisation Windows unique (groupe Utilisateurs du journal de performances). Autoriser la demande une fois ; elle s'applique après une déconnexion puis reconnexion.",
+  "gaming.notice.permission_title": "Les FPS demandent une autorisation unique",
+  "gaming.notice.permission_body": "Ouvrez Paramètres > Jeux et appuyez sur Autoriser à côté de Compteur de FPS.",
+  "gaming.notice.ready_title": "Le compteur de FPS est prêt",
+  "gaming.notice.ready_body": "Islet peut déjà lire les événements d'image de Windows.",
+  "gaming.notice.allowed_title": "Compteur de FPS autorisé",
+  "gaming.notice.allowed_body": "Déconnectez-vous de Windows puis reconnectez-vous une fois ; la bande comptera alors les images.",
+  "gaming.notice.failed_title": "Autorisation non ajoutée",
+  "gaming.notice.failed_body": "Rien n'a changé. Vous pouvez réessayer dans Paramètres > Jeux."
+}

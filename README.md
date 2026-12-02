@@ -1,50 +1,115 @@
 # Islet
 
-Islet is a notch-style island for Windows 10 and 11, written in Rust. A small pill sits at the top of the screen.
-Rest the pointer on it and it opens into a music card. When the volume changes, it shows a volume indicator.
-Islet draws everything on the GPU with Direct3D 11, Direct2D and DirectComposition. When nothing animates, it
-uses 0% CPU.
+Islet puts a small island at the top of your screen on Windows 10 and 11. Rest the pointer on it and it opens
+into a card with your music, notifications, files and more. When you change the volume or brightness, it shows
+the level there. When nothing moves, Islet uses 0% CPU and very little memory.
 
-Islet, Windows 10 ve 11 için Rust ile yazılmış bir ada (notch) uygulamasıdır. Ekranın üstünde küçük bir hap
-durur. İmleci üzerinde bekletince müzik kartına dönüşür. Ses değişince ses göstergesini gösterir. Her şeyi
-Direct3D 11, Direct2D ve DirectComposition ile GPU'da çizer. Hiçbir şey hareket etmezken işlemci kullanımı %0'dır.
+Islet, Windows 10 ve 11'de ekranın üstüne küçük bir ada koyar. İmleci üzerinde bekletince müzik, bildirimler,
+dosyalar ve daha fazlasını gösteren bir karta dönüşür. Ses ya da parlaklık değişince seviyeyi orada gösterir.
+Hiçbir şey hareket etmezken işlemci kullanımı %0'dır.
 
-Islet is in early development. Many features are still being built.
+Islet is in early development. Some features are still being built.
 
-## Build
+## Features
+
+- **Music:** cover art, playback controls, a progress bar you can drag, and a live visualizer on the resting pill.
+  Synced lyrics are optional.
+- **Indicators:** volume, brightness, battery, Bluetooth, lock keys and microphone mute. A coloured dot shows when
+  an app uses your microphone, camera or screen.
+- **Card tabs:** notifications, a files shelf, clipboard history, quick controls, a web drawer, a launcher, a
+  camera mirror, calls and AI agent sessions.
+- **Widgets:** clock, calendar, weather, reminders, focus timer, to-do, notes, system stats and many more, in the
+  island or on the desktop.
+- **Gaming:** hides in fullscreen games and can show a small FPS strip. Islet never touches game processes.
+- **Look:** island or notch shape, several surfaces (black, OLED black, glass, tinted themes), your accent colour,
+  an optional taskbar and live wallpaper.
+- **Languages:** 21 languages.
+
+The island never takes your clicks. Clicks on the resting pill go to the window below it, such as a browser tab.
+
+## Install
+
+1. Open the [Releases](https://github.com/ksuvar/Islet/releases) page.
+2. Download the setup from the latest release and run it.
+3. Islet starts and shows its icon in the tray. Right click the icon for Settings.
+
+No install wanted? Download `Islet-<version>-portable.exe` instead. It is the same app as one file and runs from
+any folder.
+
+The downloads are plain .exe files. They are not packed or obfuscated. GitHub Actions builds every release
+from this repository. Each download has a `.sha256` file next to it, and GitHub keeps a record of the build that
+made it. To check a download in PowerShell with the [GitHub CLI](https://cli.github.com):
 
 ```
-cargo build --release
+Get-FileHash .\IsletSetup-<version>.exe -Algorithm SHA256
+gh attestation verify .\IsletSetup-<version>.exe --repo ksuvar/Islet
+```
+
+Islet needs Windows 10 or 11. The settings window and the web tab use the Microsoft Edge WebView2 Runtime.
+Windows 11 includes it. On Windows 10 the setup offers to install it. Without it the island still runs, but
+Settings and the web tab do not open.
+
+Release files are not code signed yet, so Windows SmartScreen may warn before the first start. The
+[Code signing policy](CODE_SIGNING_POLICY.md) describes the plan.
+
+## Privacy
+
+- Islet has no telemetry and no account. It does not collect or send anything about you.
+- The update check asks GitHub for the latest release. When you click Update, it downloads the setup and its
+  checksum from GitHub. You can turn automatic checks off in Settings.
+- Some features you turn on use the network, and each sends only what its request needs: weather and air
+  quality (Open-Meteo), lyrics (LRCLIB), exchange rates (European Central Bank), the stock and coin ticker
+  (Yahoo Finance), stream chat (Twitch or YouTube), OBS, and the web sites you add. The phone connection opens
+  a server on your local network for the phones you pair. The full list is in the
+  [Code signing policy](CODE_SIGNING_POLICY.md#privacy).
+- Settings live in `%APPDATA%\Islet\settings.json` and the log in `%APPDATA%\Islet\islet.log`. They stay on your
+  PC.
+
+## Support
+
+If you like Islet, a star on GitHub helps.
+
+- [Star on GitHub](https://github.com/ksuvar/Islet)
+- [Sponsor on GitHub](https://github.com/sponsors/ksuvar)
+- [Support Islet (Buy Me a Coffee)](https://www.buymeacoffee.com/keremsuvar)
+
+## Building from source
+
+You need Rust 1.85 or newer (edition 2024).
+
+```
+powershell -ExecutionPolicy Bypass -File tools\build.ps1
 cargo test
+cargo test --manifest-path setup/Cargo.toml
 ```
 
-Building needs Rust 1.85 or newer (edition 2024). The settings window needs the WebView2 runtime, which
-Windows 11 includes.
-
-## Run
+`tools\build.ps1` builds `islet_styler.dll` (the shell styler, a separate crate in `styler/`), then
+`islet.exe` with the DLL inside it, then the installer (`setup/`). A plain `cargo build --release` gives an
+`islet.exe` without the DLL; the Windows panel styling settings are hidden then. The release files go to `dist\`:
+`IsletSetup-<version>.exe`, `Islet-<version>-portable.exe`, a `.sha256` for each and `SHA256SUMS.txt`. Pass
+`-Zip` to add a portable zip and `-NoSetup` to skip the installer.
 
 ```
 target\release\islet.exe              # starts the island (one instance at a time)
 target\release\islet.exe --settings   # opens Settings in the running instance
+target\release\islet.exe --safe       # starts with risky or optional features off for this session
 ```
 
-- Rest the pointer on the pill and the card opens after `island.open_delay_ms` (150 ms by default). Move the
-  pointer away and the card closes.
-- The mouse wheel over the island changes the volume. A right click shows Settings, Hide and Quit.
-- A left click on the tray icon opens the card. A right click shows the same menu.
-- Islet keeps settings in `%APPDATA%\Islet\settings.json` and the previous version in `settings.json.bak`.
-- Islet writes its log to `%APPDATA%\Islet\islet.log`. Set `ISLET_TRACE=1` to also log island states,
-  window rectangles, hover events, card open and close, and frame start and stop:
+Set `ISLET_TRACE=1` to also log island states, window rectangles, hover events, card open and close, and frame
+start and stop:
 
 ```
 set ISLET_TRACE=1 && target\release\islet.exe        (cmd)
 $env:ISLET_TRACE=1; .\target\release\islet.exe       (PowerShell)
 ```
 
-## Architecture
-
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the module layout, the `Feature`, `Tab`, `Activity`, `HudView`
 and `Material` interfaces, and the one line each new feature adds to register itself.
+
+## Contributing
+
+Issues and pull requests are welcome. By sending a pull request you agree that your change is released under
+the same license as Islet (GPL-3.0-or-later).
 
 ## License
 
@@ -55,6 +120,6 @@ source code under the same license.
 The name "Islet" and the Islet logo are not covered by the license. A fork or a changed version must use a
 different name and logo.
 
-Bug reports and feature ideas are welcome in Issues.
+[Code signing policy](CODE_SIGNING_POLICY.md)
 
 Copyright The Islet Authors.

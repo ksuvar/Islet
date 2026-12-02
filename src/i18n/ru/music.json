@@ -1,0 +1,8 @@
+{
+  "music.position": "Позиция",
+  "music.palette": "Цвета альбома",
+  "music.lyrics": "Текст",
+  "music.lyrics_loading": "Ищу текст…",
+  "music.lyrics_none": "Для этой песни нет синхронизированного текста",
+  "music.lyrics_video": "Для музыкальных клипов текстов нет"
+}

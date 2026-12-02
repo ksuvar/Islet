@@ -9,19 +9,42 @@
 //! they only queue a call.
 //!
 //! Thread budget (idle <= 8, ARCHITECTURE.md "Performance budget"):
-//! - ours: the UI thread; the service thread; the local HTTP accept thread only while a route is
-//!   registered, and a second one for the LAN listener only while a phone feature asks for it (`http.rs`).
-//! - not ours but counted: D3D11 / DComp driver threads (usually 1-3) and the COM / RPC worker threads that
-//!   deliver WinRT (GSMTC) and Core Audio callbacks; those belong to the system thread pool and exit when idle.
+//! - ours: the UI thread and the service thread. Nothing of ours waits in a blocking call: kernel waits
+//!   (registry, directory changes, HTTP listening sockets, a styled shell host ending) share the one
+//!   system wait thread (`wait.rs`), and HTTP connections get short-lived threads (`http.rs`).
+//! - not ours but counted: the system wait thread, the COM / RPC threads that deliver WinRT (GSMTC) and
+//!   Core Audio callbacks (system pools, they exit when idle). The hardware D3D11 device is created
+//!   without driver worker threads (`gfx::Gpu::new`); WARP (CPU rendering, safe mode) keeps its own.
 //! - while open only: the settings window's WebView2 host threads (released on close).
 
+pub mod actions;
+pub mod agents;
 pub mod audio;
-pub mod gaming;
+pub mod audio_out;
+pub mod bluetooth;
 pub mod capture;
+pub mod chat;
+pub mod controls;
+pub mod downloads;
+pub mod gaming;
+pub mod hotkeys;
 pub mod http;
 pub mod lyrics;
 pub mod media;
+pub mod mic;
+pub mod notifications;
+pub mod obs;
+#[cfg(feature = "phone")]
+pub mod phone;
+pub mod power_mode;
+pub mod privacy;
+pub mod styler;
+pub mod update;
 pub mod visualizer;
+mod wait;
+pub mod wallpaper;
+pub mod ws;
+pub mod xaml_attach;
 
 use crate::event::Sender;
 use crate::settings::Settings;
@@ -56,6 +79,12 @@ const SERVICES: &[Def] = &[
     // Now playing feeds the music tab and pill; the volume feeds the HUD and every volume slider.
     Def { id: "media", wanted: |_| true, make: || Box::<media::Media>::default() },
     Def { id: "audio", wanted: |_| true, make: || Box::<audio::Audio>::default() },
+    Def { id: privacy::ID, wanted: |s| s.island.sensor_indicator || s.calls.call_timer || s.calls.call_tab, make: || Box::<privacy::Privacy>::default() },
+    Def { id: mic::ID, wanted: |s| s.calls.mic_hud || s.calls.call_tab || s.calls.call_timer || !s.keys.mic_mute.is_empty(), make: || Box::<mic::Mic>::default() },
+    Def { id: bluetooth::ID, wanted: |s| s.huds.bluetooth, make: || Box::<bluetooth::Bluetooth>::default() },
+    Def { id: downloads::ID, wanted: |s| s.island.downloads, make: || Box::<downloads::Downloads>::default() },
+    Def { id: "notifications", wanted: |s| s.panels.mirror_notifications || s.panels.notifications_tab, make: || Box::<notifications::Notifications>::default() },
+    Def { id: "controls", wanted: |s| s.panels.controls_tab, make: || Box::<controls::Controls>::default() },
     // more services: one line each
 ];
 

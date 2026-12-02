@@ -71,6 +71,8 @@ choice!(TimeFormat { System, Twelve, TwentyFour });
 choice!(NetUnit { Bytes, Bits });
 choice!(TempUnit { Celsius, Fahrenheit });
 choice!(ReminderSound { UntilAnswer, Once, Off });
+choice!(/// Desktop widgets: a normal window over the wallpaper, or on the wallpaper layer behind the icons.
+    DesktopLayer { Normal, BehindIcons });
 choice!(StripBackground { Black, Glass, None });
 
 // ---- sections ------------------------------------------------------------------------------------------
@@ -83,6 +85,14 @@ section!(General {
     open_on: OpenOn = OpenOn::LastTab,
     /// WARP (software) Direct3D device; takes effect on next start.
     cpu_rendering: bool = false,
+    /// Look for a new release once a day (services/update.rs). Never installs without a click on Update.
+    check_updates: bool = true,
+    /// State: newest release found and not installed yet ("" = none); shows the Update tab and row.
+    update_available: String = "",
+    /// State: the release the user chose to skip (automatic checks stay quiet about it).
+    skip_version: String = "",
+    /// State: Unix seconds of the last update check.
+    update_checked: u64 = 0u64,
 });
 
 section!(Accessibility {
@@ -108,8 +118,8 @@ section!(Appearance {
     /// Percent: 0 = square-ish, 100 = fully round.
     corners: f32 = 100.0f32,
     surface: Surface = Surface::Black,
-    /// "#RRGGBB".
-    accent: String = "#FFFFFF",
+    /// "#RRGGBB", or "system" = the Windows accent colour.
+    accent: String = "system",
     music_background: MusicBackground = MusicBackground::AlbumColours,
     progress_style: ProgressStyle = ProgressStyle::Wave,
     /// OLED (pure black): shift static content and the pill by 1-2 px periodically.
@@ -218,12 +228,13 @@ section!(Panels {
     deck_tab: bool = true,
     /// PC Deck is opt-in: its LAN server (HTTPS, QR pairing) runs only when this is on.
     deck_enabled: bool = false,
+    /// Master switch for the LAN phone server (send to phone + PC Deck); off until the user opts in.
+    phone_link: bool = false,
     /// LAN port for the phone features (PC Deck, send to phone).
     lan_port: u16 = 47901u16,
     /// Phones approved on this PC (device ids).
     deck_phones: Vec<String> = Vec::<String>::new(),
     widgets_tab: bool = true,
-    chat_tab: bool = true,
     launcher_tab: bool = true,
     record_mic: bool = true,
     record_pc_sound: bool = true,
@@ -238,6 +249,21 @@ pub struct DesktopWidget {
     pub monitor: String,
     pub x: f32,
     pub y: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TodoItem {
+    pub text: String,
+    pub done: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReminderItem {
+    /// Unix seconds (UTC).
+    pub at: i64,
+    pub text: String,
 }
 
 section!(Widgets {
@@ -271,6 +297,13 @@ section!(Widgets {
     reminder_sound: ReminderSound = ReminderSound::UntilAnswer,
     /// Symbols and alerts ("BTC>70000").
     ticker: Vec<String> = Vec::<String>::new(),
+    desktop_layer: DesktopLayer = DesktopLayer::Normal,
+    /// To-do widget items.
+    todos: Vec<TodoItem> = Vec::<TodoItem>::new(),
+    /// Note widget text.
+    note: String = "",
+    /// Pending reminders.
+    reminders: Vec<ReminderItem> = Vec::<ReminderItem>::new(),
 });
 
 section!(Wallpaper {
@@ -299,10 +332,26 @@ section!(Streaming {
     obs: bool = false,
     obs_host: String = "127.0.0.1",
     obs_port: u16 = 4455u16,
+    /// Input slot only: a typed password is moved into `obs_password_dpapi` (DPAPI, this Windows user) and
+    /// this field is cleared again, so plain text never reaches settings.json.
     obs_password: String = "",
+    obs_password_dpapi: String = "",
+    /// Keep (re)connecting while OBS is not running; off = connect only when asked (hotkey, Connect button).
+    obs_auto_connect: bool = true,
+    /// Chat drawer overlay mode: click-through, no header (turn off to move it).
     chat_overlay: bool = false,
     twitch_channel: String = "",
+    /// A channel handle (@name), channel id (UC...), channel/video URL or video id.
     youtube_channel: String = "",
+    /// Chat drawer look: background "#RRGGBB" + opacity (percent), text colour, text size (DIP).
+    chat_background: String = "#000000",
+    chat_opacity: f32 = 75.0f32,
+    chat_text_colour: String = "#FFFFFF",
+    chat_text_size: f32 = 13.0f32,
+    /// New messages pop in and disappear after a while instead of staying.
+    chat_popups: bool = false,
+    /// Drawer top-left (screen px); None = right edge of the main monitor.
+    chat_pos: Option<[i32; 2]> = None::<[i32; 2]>,
 });
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -371,6 +420,8 @@ section!(/// Global hotkeys as "Ctrl+Alt+N"; "" = not set.
     stream_chat: String = "Ctrl+Alt+Shift+C",
     mirror: String = "",
     launcher: Vec<String> = strs(&["", "", "", "", "", ""]),
+    /// The first-run welcome and tour were shown (tray "Getting started" / "Take the tour" repeat them).
+    welcome_shown: bool = false,
 });
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -470,13 +521,17 @@ pub fn load() -> Settings {
     let p = path();
     for file in [p.clone(), p.with_extension("json.bak")] {
         let Ok(text) = std::fs::read_to_string(&file) else { continue };
-        match serde_json::from_str::<Settings>(&text) {
+        // Through `Value` only: `set_path` already needs `Settings: Deserialize` from a `Value`, and a second
+        // instantiation straight from text would add ~200 KB of code to the exe.
+        let Ok(v) = serde_json::from_str::<Value>(&text) else {
+            crate::log_warn!("settings: {} is not JSON", file.display());
+            continue;
+        };
+        match serde_json::from_value::<Settings>(v.clone()) {
             Ok(s) => return s,
             Err(e) => {
                 crate::log_warn!("settings: {} did not parse ({e}), loading leniently", file.display());
-                if let Ok(v) = serde_json::from_str::<Value>(&text) {
-                    return Settings::from_value_lenient(&v);
-                }
+                return Settings::from_value_lenient(&v);
             }
         }
     }
@@ -490,7 +545,7 @@ pub fn save(s: &Settings) -> std::io::Result<()> {
     let tmp = p.with_extension("json.tmp");
     {
         let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(&serde_json::to_vec_pretty(s)?)?;
+        f.write_all(&serde_json::to_vec_pretty(&serde_json::to_value(s)?)?)?; // one Settings serializer (to_value) in the exe
         f.sync_all()?;
     }
     if p.exists() {

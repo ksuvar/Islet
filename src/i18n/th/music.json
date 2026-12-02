@@ -1,0 +1,8 @@
+{
+  "music.position": "ตำแหน่ง",
+  "music.palette": "สีจากอัลบั้ม",
+  "music.lyrics": "เนื้อเพลง",
+  "music.lyrics_loading": "กำลังค้นหาเนื้อเพลง…",
+  "music.lyrics_none": "เพลงนี้ไม่มีเนื้อเพลงแบบซิงก์",
+  "music.lyrics_video": "มิวสิกวิดีโอไม่มีเนื้อเพลง"
+}
