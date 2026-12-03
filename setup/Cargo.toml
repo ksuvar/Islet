@@ -2,7 +2,7 @@
 name = "islet-setup"
 authors = ["The Islet Authors"]
 description = "Islet's per-user installer and uninstaller"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 publish = false
 license = "GPL-3.0-or-later"

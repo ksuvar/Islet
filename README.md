@@ -1,10 +1,12 @@
-# Islet
+<p align="center"><img src="assets/png/i256.png" width="96" alt="Islet Desktop logo"></p>
 
-Islet puts a small island at the top of your screen on Windows 10 and 11. Rest the pointer on it and it opens
+# Islet Desktop
+
+Islet Desktop puts a small island at the top of your screen on Windows 10 and 11. Rest the pointer on it and it opens
 into a card with your music, notifications, files and more. When you change the volume or brightness, it shows
 the level there. When nothing moves, Islet uses 0% CPU and very little memory.
 
-Islet, Windows 10 ve 11'de ekranın üstüne küçük bir ada koyar. İmleci üzerinde bekletince müzik, bildirimler,
+Islet Desktop, Windows 10 ve 11'de ekranın üstüne küçük bir ada koyar. İmleci üzerinde bekletince müzik, bildirimler,
 dosyalar ve daha fazlasını gösteren bir karta dönüşür. Ses ya da parlaklık değişince seviyeyi orada gösterir.
 Hiçbir şey hareket etmezken işlemci kullanımı %0'dır.
 
@@ -31,7 +33,7 @@ The island never takes your clicks. Clicks on the resting pill go to the window 
 
 1. Open the [Releases](https://github.com/ksuvar/Islet/releases) page.
 2. Download the setup from the latest release and run it.
-3. Islet starts and shows its icon in the tray. Right click the icon for Settings.
+3. Islet Desktop starts and shows its icon in the tray. Right click the icon for Settings.
 
 No install wanted? Download `Islet-<version>-portable.exe` instead. It is the same app as one file and runs from
 any folder.
@@ -45,12 +47,12 @@ Get-FileHash .\IsletSetup-<version>.exe -Algorithm SHA256
 gh attestation verify .\IsletSetup-<version>.exe --repo ksuvar/Islet
 ```
 
-Islet needs Windows 10 or 11. The settings window and the web tab use the Microsoft Edge WebView2 Runtime.
+Islet Desktop needs Windows 10 or 11. The settings window and the web tab use the Microsoft Edge WebView2 Runtime.
 Windows 11 includes it. On Windows 10 the setup offers to install it. Without it the island still runs, but
 Settings and the web tab do not open.
 
-Release files are not code signed yet, so Windows SmartScreen may warn before the first start. The
-[Code signing policy](CODE_SIGNING_POLICY.md) describes the plan.
+Release files are not code signed, so Windows SmartScreen may warn before the first start. Use the checks
+above to make sure the file is the one GitHub built from this repository.
 
 ## Privacy
 
@@ -62,8 +64,8 @@ The full policy is in [PRIVACY.md](PRIVACY.md).
 - Some features you turn on use the network, and each sends only what its request needs: weather and air
   quality (Open-Meteo), lyrics (LRCLIB), exchange rates (European Central Bank), the stock and coin ticker
   (Yahoo Finance), stream chat (Twitch or YouTube), OBS, and the web sites you add. The phone connection opens
-  a server on your local network for the phones you pair. The full list is in the
-  [Code signing policy](CODE_SIGNING_POLICY.md#privacy).
+  a server on your local network for the phones you pair. The full list is in
+  [PRIVACY.md](PRIVACY.md).
 - Settings live in `%APPDATA%\Islet\settings.json` and the log in `%APPDATA%\Islet\islet.log`. They stay on your
   PC.
 
@@ -73,7 +75,7 @@ If you like Islet, a star on GitHub helps.
 
 - [Star on GitHub](https://github.com/ksuvar/Islet)
 - [Sponsor on GitHub](https://github.com/sponsors/ksuvar)
-- [Support Islet (Buy Me a Coffee)](https://www.buymeacoffee.com/keremsuvar)
+- [Support Islet Desktop (Buy Me a Coffee)](https://www.buymeacoffee.com/keremsuvar)
 
 ## Building from source
 
@@ -115,13 +117,12 @@ the same license as Islet (GPL-3.0-or-later).
 
 ## License
 
-Islet is free software under the GNU General Public License v3.0 or later. The full text is in
+Islet Desktop is free software under the GNU General Public License v3.0 or later. The full text is in
 [LICENSE](LICENSE). You may use, study, change and share it. If you share a changed version, you must share its
 source code under the same license.
 
-The name "Islet" and the Islet logo are not covered by the license. A fork or a changed version must use a
+The names "Islet" and "Islet Desktop" and the Islet logo are not covered by the license. A fork or a changed version must use a
 different name and logo.
 
-[Code signing policy](CODE_SIGNING_POLICY.md)
 
 Copyright The Islet Authors.

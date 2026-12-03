@@ -233,7 +233,7 @@
   "ui.safe_mode": "安全模式",
   "ui.data_folder": "数据文件夹",
   "ui.open": "打开",
-  "ui.safe_banner": "Islet 以安全模式启动。逐个重新开启功能，或正常重启 Islet。",
+  "ui.safe_banner": "Islet Desktop 以安全模式启动。逐个重新开启功能，或正常重启 Islet。",
   "ui.auto_place": "你所在时区的城市",
   "ui.date_format": "YYYY-MM-DD",
   "ui.default_camera": "默认摄像头",

@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "No se pudo cambiar la salida de audio",
   "notice.hotkeys_taken": "Algunos atajos están en uso",
   "notice.hotkeys_taken_body": "Otra app ya usa {keys}. Elige otras teclas en Configuración > Teclas.",
-  "welcome.title": "Te damos la bienvenida a Islet",
+  "welcome.title": "Te damos la bienvenida a Islet Desktop",
   "welcome.body": "Deja el puntero sobre la isla para abrirla, o pulsa {key}.",
   "welcome.body_no_key": "Deja el puntero sobre la isla para abrirla, o haz clic en el icono de la bandeja.",
   "tour.1.title": "Abrir la tarjeta",

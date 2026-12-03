@@ -3,7 +3,8 @@ Islet.page("taskbar", (ui) => {
   const on = "taskbar.enabled";
   return [
     ui.head("islet_taskbar"),
-    ui.toggle("taskbar.enabled"),
+    // Turning our taskbar on also hides Windows' one; the user can show it again below.
+    ui.toggle("taskbar.enabled", { onSet: (v) => v && Islet.set("taskbar.hide_windows_taskbar", true) }),
     ui.note("ui.safe_mode_off", { when: () => Islet.meta().safe_mode }),
     ui.seg("taskbar.style", ["notch", "island"], { when: on }),
     ui.seg("taskbar.position", ["bottom", "left", "right"], { when: on }),

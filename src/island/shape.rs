@@ -48,6 +48,8 @@ pub struct Cfg {
     pub reverse_scroll: bool,
     /// Session safe mode: the pill and card show a "Safe mode" badge.
     pub safe: bool,
+    /// Room the material paints around the body (Glass shadow), DIPs.
+    pub halo: f32,
 }
 
 impl Cfg {
@@ -67,6 +69,7 @@ impl Cfg {
             open_delay_ms: s.island.open_delay_ms.min(5000),
             reverse_scroll: s.island.reverse_scroll,
             safe: s.runtime.safe_mode,
+            halo: crate::gfx::material::halo(s),
         }
     }
 
@@ -112,7 +115,7 @@ impl Cfg {
     /// Surface size able to hold the biggest body `max` (plus ears, margin and an AA border).
     pub fn surface_size(&self, max: (f32, f32)) -> (f32, f32) {
         let e = self.ear();
-        let pad = 4.0;
+        let pad = 4.0 + 2.0 * self.halo;
         if self.side() {
             (max.0 + self.gap + pad, max.1.max(SIDE_PILL.1) + 2.0 * e + pad)
         } else {
@@ -124,11 +127,11 @@ impl Cfg {
     /// Area the window must cover for `body`: the drawn shape (ears included) plus the strip between the
     /// body and the screen edge, so pushing the pointer against the edge counts as hovering.
     pub fn window_area(&self, body: Rect, surf: (f32, f32)) -> Rect {
-        let e = self.ear() + 1.0;
+        let (e, h) = (self.ear() + 1.0 + self.halo, self.halo);
         match self.edge() {
-            Edge::Left => Rect::new(0.0, body.y - e, body.r() + 1.0, body.h + 2.0 * e),
-            Edge::Right => Rect::new(body.x - 1.0, body.y - e, surf.0 - body.x + 1.0, body.h + 2.0 * e),
-            _ => Rect::new(body.x - e, 0.0, body.w + 2.0 * e, body.b() + 1.0),
+            Edge::Left => Rect::new(0.0, body.y - e, body.r() + 1.0 + h, body.h + 2.0 * e),
+            Edge::Right => Rect::new(body.x - 1.0 - h, body.y - e, surf.0 - body.x + 1.0 + h, body.h + 2.0 * e),
+            _ => Rect::new(body.x - e, 0.0, body.w + 2.0 * e, body.b() + 1.0 + h),
         }
     }
 
@@ -174,6 +177,24 @@ mod tests {
                 assert_eq!(ears.is_some(), shape == Shape::Notch);
             }
         }
+    }
+
+    #[test]
+    fn glass_gets_room_for_its_shadow() {
+        let mut s = Settings::default();
+        s.appearance.surface = crate::settings::Surface::LiquidGlass;
+        let (plain, glass) = (Cfg::from(&Settings::default()), Cfg::from(&s));
+        assert!(plain.halo == 0.0 && glass.halo > 0.0);
+        let max = (600.0, 260.0);
+        let surf = glass.surface_size(max);
+        let b = glass.body(surf, max.0, max.1);
+        let a = glass.window_area(b, surf);
+        assert!(a.x <= b.x - glass.halo && a.r() >= b.r() + glass.halo && a.b() >= b.b() + glass.halo, "{a:?} {b:?}");
+        assert!(a.r() <= surf.0 + 0.01 && a.b() <= surf.1 + 0.01, "the surface holds the shadow: {a:?} {surf:?}");
+        // The click area does not grow with it.
+        assert_eq!(glass.hit_shape(b, 30.0), plain.hit_shape(b, 30.0));
+        s.runtime.safe_mode = true;
+        assert_eq!(Cfg::from(&s).halo, 0.0, "safe mode draws Black");
     }
 
     #[test]

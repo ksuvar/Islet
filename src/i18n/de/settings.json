@@ -233,7 +233,7 @@
   "ui.safe_mode": "Abgesicherter Modus",
   "ui.data_folder": "Datenordner",
   "ui.open": "Öffnen",
-  "ui.safe_banner": "Islet wurde im abgesicherten Modus gestartet. Schalte Funktionen einzeln wieder ein oder starte Islet normal neu.",
+  "ui.safe_banner": "Islet Desktop wurde im abgesicherten Modus gestartet. Schalte Funktionen einzeln wieder ein oder starte Islet normal neu.",
   "ui.auto_place": "Stadt deiner Zeitzone",
   "ui.date_format": "JJJJ-MM-TT",
   "ui.default_camera": "Standardkamera",

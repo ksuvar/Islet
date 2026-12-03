@@ -89,7 +89,7 @@ impl Feature for Privacy {
             }
             // Our own screen recorder (services::capture).
             Event::Custom("capture.rec_state", v) => {
-                self.own_screen = v.as_bool().unwrap_or(false).then(|| "Islet".to_string());
+                self.own_screen = v.as_bool().unwrap_or(false).then(|| t("app.name").to_string());
                 self.sync(ctx);
             }
             // The label is translated, so a language change re-sends it too.

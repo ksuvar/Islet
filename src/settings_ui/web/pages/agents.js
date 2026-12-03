@@ -34,6 +34,10 @@ Islet.page("agents", (ui) => {
     ui.toggle("agents.notify_needs_you", { when: on }),
     ui.toggle("agents.needs_you_sound", { when: (g) => g(on) && g("agents.notify_needs_you") }),
     ui.toggle("agents.notify_done", { when: on }),
+    ui.head("limits"),
+    ui.toggle("agents.limits"),
+    ui.toggle("agents.limits_on_pill", { when: "agents.limits" }),
+    connector(ui, "claude_limits", Islet.t("agent.claude_limits", "Claude Code plan limits")),
     ui.head("connectors"),
     CONNECTORS.map(([id, name]) => connector(ui, id, name)),
     ui.head("own_agents"),
@@ -41,6 +45,6 @@ Islet.page("agents", (ui) => {
     ui.code(Islet.tf("ui.agent_example", { port: Islet.get("tools.port") })),
   ];
   // Ask for each connector's state once the rows are on screen (not while searching).
-  setTimeout(() => { if (rows[1].isConnected) CONNECTORS.forEach(([id]) => Islet.action("agents.status", id)); });
+  setTimeout(() => { if (rows[1].isConnected) [...CONNECTORS, ["claude_limits"]].forEach(([id]) => Islet.action("agents.status", id)); });
   return rows;
 });

@@ -26,6 +26,7 @@ Islet.page("appearance", (ui) => [
   ui.slider("appearance.glass_tint", 0, 100, 5, "%", { live: true, when: "appearance.surface=liquid_glass|candy_glass" }),
   ui.slider("appearance.glass_highlight", 0, 100, 5, "%", { live: true, when: "appearance.surface=liquid_glass|candy_glass" }),
   ui.toggle("appearance.glass_fringe", { when: "appearance.surface=liquid_glass|candy_glass" }),
+  ui.toggle("appearance.glass_settings", { when: "appearance.surface=liquid_glass" }),
   // Hidden on Windows 10 (its flyouts cannot be restyled) and when islet_styler.dll is not installed.
   Islet.meta().styler !== false && [
     ui.head("windows_panels"),

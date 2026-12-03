@@ -67,16 +67,45 @@ pub fn data_dir() -> Option<PathBuf> {
 }
 
 fn start_menu_link() -> Option<PathBuf> {
-    known_folder(&FOLDERID_Programs).map(|p| p.join("Islet.lnk"))
+    known_folder(&FOLDERID_Programs).map(|p| p.join("Islet Desktop.lnk"))
 }
 
-/// "Uninstall Islet" next to the Islet shortcut in Start; runs the kept installer with `/uninstall`.
+/// "Uninstall Islet Desktop" next to the app shortcut in Start; runs the kept installer with `/uninstall`.
 fn uninstall_link() -> Option<PathBuf> {
-    known_folder(&FOLDERID_Programs).map(|p| p.join("Uninstall Islet.lnk"))
+    known_folder(&FOLDERID_Programs).map(|p| p.join("Uninstall Islet Desktop.lnk"))
 }
 
 fn desktop_link() -> Option<PathBuf> {
-    known_folder(&FOLDERID_Desktop).map(|p| p.join("Islet.lnk"))
+    known_folder(&FOLDERID_Desktop).map(|p| p.join("Islet Desktop.lnk"))
+}
+
+/// The target path of a shortcut, or None when it cannot be read.
+fn link_target(link: &Path) -> Option<String> {
+    if !link.is_file() {
+        return None;
+    }
+    unsafe {
+        let sl: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        sl.cast::<IPersistFile>().ok()?.Load(&HSTRING::from(link.as_os_str()), STGM_READ).ok()?;
+        let mut buf = [0u16; 1024];
+        sl.GetPath(&mut buf, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32).ok()?;
+        let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        Some(String::from_utf16_lossy(&buf[..n]))
+    }
+}
+
+/// The shortcuts 0.1.0 made before the rename (Start menu and desktop) that point into `dir`. Install and
+/// uninstall remove them, so an upgrade does not leave two of each. Links the user made, or ones to a
+/// portable copy, stay.
+fn old_links(dir: &str) -> Vec<PathBuf> {
+    let start = known_folder(&FOLDERID_Programs).map(|p| [p.join("Islet.lnk"), p.join("Uninstall Islet.lnk")]);
+    let desk = known_folder(&FOLDERID_Desktop).map(|p| p.join("Islet.lnk"));
+    start.into_iter().flatten().chain(desk).filter(|l| link_target(l).is_some_and(|t| logic::in_dir(&t, dir))).collect()
+}
+
+/// A desktop shortcut exists: the current one, or a 0.1.0 one that points into `dir`.
+fn has_desktop_link(dir: &str) -> bool {
+    desktop_link().is_some_and(|p| p.is_file()) || known_folder(&FOLDERID_Desktop).is_some_and(|d| old_links(dir).contains(&d.join("Islet.lnk")))
 }
 
 fn reg_get(key: &str, name: &str) -> Option<String> {
@@ -127,10 +156,10 @@ pub fn default_dir() -> String {
 
 /// Previous choices for a silent upgrade (desktop shortcut, Run key); a first silent install uses the defaults.
 pub fn previous_choices() -> (bool, bool) {
-    if installed_dir().is_none() {
+    let Some(dir) = installed_dir() else {
         return (true, true);
-    }
-    (desktop_link().is_some_and(|p| p.is_file()), reg_get(RUN_KEY, "Islet").is_some())
+    };
+    (has_desktop_link(&dir), reg_get(RUN_KEY, "Islet").is_some())
 }
 
 /// Asks a running Islet to quit (WM_CLOSE on its message window: it restores the taskbar, wallpaper and
@@ -213,7 +242,7 @@ fn shortcut(link: &Path, exe: &Path, dir: &Path) -> Result<()> {
         let sl: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
         sl.SetPath(&HSTRING::from(exe.as_os_str()))?;
         sl.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))?;
-        sl.SetDescription(w!("Islet"))?;
+        sl.SetDescription(w!("Islet Desktop"))?;
         sl.SetIconLocation(&HSTRING::from(exe.as_os_str()), 0)?;
         let store: IPropertyStore = sl.cast()?;
         let mut id = wide(AUMID);
@@ -269,6 +298,9 @@ pub fn install(o: &Options) -> std::result::Result<(), String> {
             let _ = std::fs::remove_file(l);
         }
     }
+    for l in old_links(&o.dir) {
+        let _ = std::fs::remove_file(l);
+    }
     if o.startup {
         reg_set(RUN_KEY, "Islet", &Value::Str(logic::run_value(&o.dir))).map_err(|e| fail(&e.message()))?;
     } else {
@@ -289,10 +321,32 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-pub fn launch(dir: &str) {
+/// Starts Islet; `first_run` = the ticked "Options" (logic::first_run_tokens), passed as `--first-run ...`.
+/// A running Islet gets them too: the new process forwards its argv to it and exits.
+pub fn launch(dir: &str, first_run: &[&str]) -> std::io::Result<()> {
     let exe = Path::new(dir).join("islet.exe");
-    if let Err(e) = std::process::Command::new(&exe).current_dir(dir).spawn() {
-        eprintln!("launch failed: {e}");
+    let mut c = std::process::Command::new(&exe);
+    if !first_run.is_empty() {
+        c.arg("--first-run").args(first_run);
+    }
+    c.current_dir(dir).spawn().map(drop)
+}
+
+pub fn islet_running() -> bool {
+    unsafe { FindWindowW(MSG_CLASS, PCWSTR::null()).is_ok() }
+}
+
+/// Setup closed without starting Islet: keep the ticked "Options" for its next start (src/first_run.rs applies
+/// and removes this file). No ticked box removes a file left by an earlier setup run, so the latest choice
+/// wins. Islet owns settings.json, so setup never writes that.
+pub fn save_first_run(tokens: &[&str]) {
+    let Some(d) = data_dir() else { return };
+    let f = d.join("first-run.txt");
+    if tokens.is_empty() {
+        let _ = std::fs::remove_file(f);
+    } else {
+        let _ = std::fs::create_dir_all(&d);
+        let _ = std::fs::write(f, tokens.join(" "));
     }
 }
 
@@ -321,7 +375,7 @@ pub fn uninstall(dir: &str, keep_settings: bool) -> std::result::Result<(), Stri
     }
     // Only an empty folder is removed: the user may have picked a folder that holds other things.
     let _ = std::fs::remove_dir(&path);
-    for l in [start_menu_link(), uninstall_link(), desktop_link()].into_iter().flatten() {
+    for l in [start_menu_link(), uninstall_link(), desktop_link()].into_iter().flatten().chain(old_links(dir)) {
         let _ = std::fs::remove_file(l);
     }
     // The Run value is removed only when it is this install's own (a portable copy may own it).

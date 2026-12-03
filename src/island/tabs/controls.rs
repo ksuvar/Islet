@@ -1,12 +1,13 @@
 //! Controls tab: toggle tiles (Wi-Fi, Bluetooth, night light, focus, mute, power mode) and the brightness /
 //! volume sliders. System state comes from `services::controls` (`Event::Custom(STATE)`), loaded when the
 //! tab shows and released when it hides; volume and mute come from `services::audio` (`Event::Volume`).
-//! A switch the system does not offer opens its Windows Settings page instead.
+//! A plain click always acts in place. A switch the system does not offer shows why in its tooltip; only a
+//! right click or a long press opens the tile's Windows Settings page.
 
 use super::{Pointer, PointerKind, Tab};
 use crate::app::Ctx;
 use crate::event::Event;
-use crate::gfx::controls::{Change, Slider};
+use crate::gfx::controls::{Change, Slider, Tooltip};
 use crate::gfx::{Canvas, Color, Font, Rect};
 use crate::i18n::t;
 use crate::services::audio;
@@ -18,6 +19,8 @@ const H: f32 = 172.0;
 const TILES: usize = 6;
 const TILE: (f32, f32) = (74.0, 66.0);
 const GAP: f32 = 8.0;
+/// Holding a tile this long opens its Windows Settings page on release.
+const LONG_PRESS: std::time::Duration = std::time::Duration::from_millis(500);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Tile {
@@ -39,7 +42,7 @@ pub struct Controls {
     bright: Slider,
     volume: Slider,
     hover: Option<usize>,
-    press: Option<usize>,
+    press: Option<(usize, std::time::Instant)>,
     r: Rect,
 }
 
@@ -86,42 +89,94 @@ impl Controls {
         }
     }
 
+    /// i18n key saying why the tile is unavailable.
+    fn why(&self, tile: Tile) -> Option<&str> {
+        let w = &self.st.why;
+        match tile {
+            Tile::Wifi => w.wifi.as_deref(),
+            Tile::Bluetooth => w.bluetooth.as_deref(),
+            Tile::NightLight => w.night_light.as_deref(),
+            Tile::Focus => w.focus.as_deref(),
+            Tile::Mute => None,
+            Tile::Power => w.power.as_deref(),
+        }
+    }
+
+    /// Acts in place; an unavailable tile does nothing (its tooltip says why).
     fn click(&mut self, tile: Tile) {
-        let settings_page = |uri: &str| crate::shell::open_path(std::path::Path::new(uri));
         let st = &mut self.st;
         match tile {
-            Tile::Wifi => match st.wifi {
-                Some(on) => (st.wifi, _) = (Some(!on), svc::send(Cmd::Wifi(!on))),
-                None => settings_page("ms-settings:network-wifi"),
-            },
-            Tile::Bluetooth => match st.bluetooth {
-                Some(on) => (st.bluetooth, _) = (Some(!on), svc::send(Cmd::Bluetooth(!on))),
-                None => settings_page("ms-settings:bluetooth"),
-            },
-            Tile::NightLight => match st.night_light {
-                Some(on) => (st.night_light, _) = (Some(!on), svc::send(Cmd::NightLight(!on))),
-                None => settings_page("ms-settings:nightlight"),
-            },
-            Tile::Focus => match st.focus {
-                Some(on) => (st.focus, _) = (Some(!on), svc::send(Cmd::Focus(!on))),
-                None => settings_page("ms-settings:quiethours"),
-            },
+            Tile::Wifi => {
+                if let Some(on) = st.wifi {
+                    (st.wifi, _) = (Some(!on), svc::send(Cmd::Wifi(!on)));
+                }
+            }
+            Tile::Bluetooth => {
+                if let Some(on) = st.bluetooth {
+                    (st.bluetooth, _) = (Some(!on), svc::send(Cmd::Bluetooth(!on)));
+                }
+            }
+            Tile::NightLight => {
+                if let Some(on) = st.night_light {
+                    (st.night_light, _) = (Some(!on), svc::send(Cmd::NightLight(!on)));
+                }
+            }
+            Tile::Focus => {
+                if let Some(on) = st.focus {
+                    (st.focus, _) = (Some(!on), svc::send(Cmd::Focus(!on)));
+                }
+            }
             Tile::Mute => {
                 self.muted = !self.muted;
                 svc::send(Cmd::Mute(self.muted));
             }
-            Tile::Power => match st.power {
-                _ if st.plan.is_some() => settings_page("ms-settings:powersleep"),
-                Some(p) => (st.power, _) = (Some((p + 1) % svc::power::MODES.len()), svc::send(Cmd::PowerNext)),
-                None => settings_page("ms-settings:powersleep"),
-            },
+            Tile::Power => {
+                if let (Some(p), None) = (st.power, &st.plan) {
+                    (st.power, _) = (Some((p + 1) % svc::power::MODES.len()), svc::send(Cmd::PowerNext));
+                }
+            }
         }
+    }
+
+    /// The tile's Windows Settings page (right click or long press only).
+    fn open_settings(&self, ctx: &mut Ctx, tile: Tile) {
+        crate::shell::open_path(std::path::Path::new(settings_uri(tile)));
+        ctx.island.close();
+    }
+
+    fn tile_at(&self, x: f32, y: f32) -> Option<usize> {
+        (0..TILES).find(|&i| self.tile_rect(i).contains(x, y))
     }
 
     fn slider_rows(&self) -> (Rect, Rect) {
         let y = self.r.y + TILE.1 + 22.0;
         (Rect::new(self.r.x + 20.0, y, W - 40.0, 32.0), Rect::new(self.r.x + 20.0, y + 40.0, W - 40.0, 32.0))
     }
+}
+
+fn settings_uri(tile: Tile) -> &'static str {
+    match tile {
+        Tile::Wifi => "ms-settings:network-wifi",
+        Tile::Bluetooth => "ms-settings:bluetooth",
+        Tile::NightLight => "ms-settings:nightlight",
+        // Do not disturb lives on the notifications page on Windows 11 (the old quiet hours URI redirects there).
+        Tile::Focus => "ms-settings:notifications",
+        Tile::Mute => "ms-settings:sound",
+        Tile::Power => "ms-settings:powersleep",
+    }
+}
+
+/// Every reason key the service sends (`services::controls::Why`).
+const WHY: [&str; 8] =
+    ["ctl.why.no_wifi", "ctl.why.wifi_switch", "ctl.why.no_bluetooth", "ctl.why.radio_denied", "ctl.why.night_light", "ctl.why.focus", "ctl.why.power", "ctl.why.plan"];
+
+fn why_text(key: &str) -> &'static str {
+    WHY.iter().find(|k| **k == key).map_or("", |k| t(k))
+}
+
+/// What a released press does: a long press opens Settings, a short one toggles.
+fn is_long_press(held: std::time::Duration) -> bool {
+    held >= LONG_PRESS
 }
 
 impl Tab for Controls {
@@ -214,6 +269,10 @@ impl Tab for Controls {
         let vg = crate::huds::volume::glyph(self.volume.value, self.muted);
         c.icon(vg, Rect::new(vr.x, vr.y, 24.0, vr.h), 15.0, p.fg2.alpha(a));
         self.volume.draw(c, Rect::new(vr.x + 40.0, vr.y, vr.w - 52.0, vr.h), a);
+        if let Some(i) = self.hover.filter(|_| self.loaded && self.press.is_none()) {
+            let tip = self.why(ORDER[i]).map_or(t("ctl.hint"), why_text);
+            Tooltip::draw(c, self.tile_rect(i), tip, a);
+        }
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, p: Pointer) -> bool {
@@ -233,29 +292,39 @@ impl Tab for Controls {
         if self.bright.dragging() || self.volume.dragging() {
             return redraw;
         }
-        let hit = if p.kind == PointerKind::Leave { None } else { (0..TILES).find(|&i| self.tile_rect(i).contains(p.x, p.y)) };
+        let hit = if p.kind == PointerKind::Leave { None } else { self.tile_at(p.x, p.y) };
         redraw |= hit != self.hover;
         self.hover = hit;
         match p.kind {
-            PointerKind::Down => self.press = hit,
+            PointerKind::Down => {
+                self.press = hit.map(|i| (i, std::time::Instant::now()));
+                redraw = true; // hides the tooltip while pressed
+            }
             PointerKind::Up => {
                 if let Some(i) = hit
-                    && self.press == Some(i)
+                    && let Some((pi, at)) = self.press
+                    && pi == i
                     && self.loaded
                 {
-                    self.click(ORDER[i]);
-                    if self.look(ORDER[i]).2.is_none() {
-                        // A Windows Settings page opened instead.
-                        ctx.island.close();
+                    if is_long_press(at.elapsed()) {
+                        self.open_settings(ctx, ORDER[i]);
+                    } else {
+                        self.click(ORDER[i]);
                     }
-                    redraw = true;
                 }
                 self.press = None;
+                redraw = true;
             }
             PointerKind::Leave => self.press = None,
             PointerKind::Move => {}
         }
         redraw
+    }
+
+    fn context(&mut self, ctx: &mut Ctx, x: f32, y: f32) -> bool {
+        let Some(i) = self.tile_at(x, y) else { return false };
+        self.open_settings(ctx, ORDER[i]);
+        true
     }
 
     fn wheel(&mut self, ctx: &mut Ctx, d: f32) -> bool {
@@ -272,5 +341,36 @@ impl Tab for Controls {
 
     fn animating(&self) -> bool {
         self.bright.animating() || self.volume.animating()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn plain_click_never_opens_settings() {
+        assert!(!is_long_press(Duration::from_millis(120)));
+        assert!(!is_long_press(Duration::from_millis(499)));
+        assert!(is_long_press(Duration::from_millis(500)));
+    }
+
+    #[test]
+    fn unavailable_tiles_do_nothing_on_click() {
+        let mut c = Controls { loaded: true, ..Default::default() };
+        c.st.plan = Some("Ultimate".into());
+        c.st.power = Some(1);
+        for tile in [Tile::Wifi, Tile::Bluetooth, Tile::NightLight, Tile::Focus, Tile::Power] {
+            c.click(tile);
+        }
+        assert_eq!((c.st.wifi, c.st.bluetooth, c.st.night_light, c.st.focus, c.st.power), (None, None, None, None, Some(1)));
+        for tile in ORDER {
+            assert!(settings_uri(tile).starts_with("ms-settings:"));
+        }
+        for k in WHY {
+            assert_ne!(why_text(k), k, "{k} has a string");
+        }
+        assert_eq!(why_text("nope"), "");
     }
 }

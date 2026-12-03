@@ -233,7 +233,7 @@
   "ui.safe_mode": "Modo seguro",
   "ui.data_folder": "Carpeta de datos",
   "ui.open": "Abrir",
-  "ui.safe_banner": "Islet se inició en modo seguro. Vuelve a activar las funciones una a una o reinicia Islet con normalidad.",
+  "ui.safe_banner": "Islet Desktop se inició en modo seguro. Vuelve a activar las funciones una a una o reinicia Islet con normalidad.",
   "ui.auto_place": "Ciudad de tu zona horaria",
   "ui.date_format": "AAAA-MM-DD",
   "ui.default_camera": "Cámara predeterminada",

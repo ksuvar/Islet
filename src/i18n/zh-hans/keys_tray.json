@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "无法切换音频输出",
   "notice.hotkeys_taken": "部分快捷键已被占用",
   "notice.hotkeys_taken_body": "{keys} 已被其他应用使用。请在 设置 > 快捷键 中选择其他按键。",
-  "welcome.title": "欢迎使用 Islet",
+  "welcome.title": "欢迎使用 Islet Desktop",
   "welcome.body": "将指针停在灵动岛上或按 {key} 即可打开。",
   "welcome.body_no_key": "将指针停在灵动岛上或点击托盘图标即可打开。",
   "tour.1.title": "打开卡片",

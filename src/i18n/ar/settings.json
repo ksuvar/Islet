@@ -233,7 +233,7 @@
   "ui.safe_mode": "الوضع الآمن",
   "ui.data_folder": "مجلد البيانات",
   "ui.open": "فتح",
-  "ui.safe_banner": "بدأ Islet في الوضع الآمن. أعد تشغيل الميزات واحدة تلو الأخرى، أو أعد تشغيل Islet بشكل عادي.",
+  "ui.safe_banner": "بدأ Islet Desktop في الوضع الآمن. أعد تشغيل الميزات واحدة تلو الأخرى، أو أعد تشغيل Islet بشكل عادي.",
   "ui.auto_place": "مدينة منطقتك الزمنية",
   "ui.date_format": "YYYY-MM-DD",
   "ui.default_camera": "الكاميرا الافتراضية",

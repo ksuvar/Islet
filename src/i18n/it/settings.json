@@ -233,7 +233,7 @@
   "ui.safe_mode": "Modalità provvisoria",
   "ui.data_folder": "Cartella dei dati",
   "ui.open": "Apri",
-  "ui.safe_banner": "Islet è stato avviato in modalità provvisoria. Riattiva le funzioni una alla volta o riavvia Islet normalmente.",
+  "ui.safe_banner": "Islet Desktop è stato avviato in modalità provvisoria. Riattiva le funzioni una alla volta o riavvia Islet normalmente.",
   "ui.auto_place": "Città del tuo fuso orario",
   "ui.date_format": "AAAA-MM-GG",
   "ui.default_camera": "Fotocamera predefinita",

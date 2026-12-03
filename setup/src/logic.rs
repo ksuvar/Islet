@@ -74,6 +74,18 @@ pub fn validate_dir(dir: &str, windir: &str) -> Result<String, &'static str> {
     Ok(d)
 }
 
+/// The "Options" boxes as Islet's first-run tokens (src/first_run.rs): `islet.exe --first-run <tokens>`, or
+/// the same tokens in the pending file. Only ticked boxes are passed, so an upgrade never turns anything off.
+pub fn first_run_tokens(taskbar: bool, glass: bool) -> Vec<&'static str> {
+    [(taskbar, "taskbar=1"), (glass, "glass=1")].into_iter().filter_map(|(on, t)| on.then_some(t)).collect()
+}
+
+/// The island's live Glass backdrop needs screen capture (GraphicsCaptureSession, Windows 10 1903, build
+/// 18362); older builds fall back to a flat look. Keep in sync with src/gfx/material/capture.rs `supported`.
+pub fn glass_supported(build: u32) -> bool {
+    build >= 18362
+}
+
 pub const PUBLISHER: &str = "The Islet Authors";
 pub const ABOUT_URL: &str = "https://github.com/ksuvar/Islet";
 /// Registry key (below HKCU) of the Settings > Apps entry.
@@ -91,7 +103,7 @@ pub enum Value {
 pub fn uninstall_entry(dir: &str, version: &str, size_bytes: u64) -> Vec<(&'static str, Value)> {
     let setup = format!("\"{dir}\\{SETUP_NAME}\" /uninstall");
     vec![
-        ("DisplayName", Value::Str("Islet".into())),
+        ("DisplayName", Value::Str("Islet Desktop".into())),
         ("DisplayIcon", Value::Str(format!("{dir}\\islet.exe,0"))),
         ("DisplayVersion", Value::Str(version.into())),
         ("Publisher", Value::Str(PUBLISHER.into())),
@@ -109,6 +121,13 @@ pub fn uninstall_entry(dir: &str, version: &str, size_bytes: u64) -> Vec<(&'stat
 /// The Run key value: the quoted exe path, the same string Islet writes itself (shell.rs).
 pub fn run_value(dir: &str) -> String {
     format!("\"{dir}\\islet.exe\"")
+}
+
+/// True when `target` (a shortcut's target path) is inside the install folder `dir`. Case-insensitive,
+/// like Windows paths; `C:\P\Islet2\islet.exe` is not inside `C:\P\Islet`.
+pub fn in_dir(target: &str, dir: &str) -> bool {
+    let (t, d) = (target.to_lowercase(), dir.trim_end_matches('\\').to_lowercase());
+    !d.is_empty() && t.len() > d.len() && t.starts_with(&d) && t[d.len()..].starts_with('\\')
 }
 
 /// HKCU RunOnce line that removes `folder` (files moved aside because they were still loaded) at the next
@@ -147,6 +166,15 @@ mod tests {
     }
 
     #[test]
+    fn first_run_choices() {
+        assert!(first_run_tokens(false, false).is_empty());
+        assert_eq!(first_run_tokens(true, false), ["taskbar=1"]);
+        assert_eq!(first_run_tokens(false, true), ["glass=1"]);
+        assert_eq!(first_run_tokens(true, true), ["taskbar=1", "glass=1"]);
+        assert!(!glass_supported(0) && !glass_supported(17763) && glass_supported(18362) && glass_supported(19045) && glass_supported(22000) && glass_supported(26100));
+    }
+
+    #[test]
     fn install_paths() {
         let w = "C:\\Windows";
         assert_eq!(validate_dir("C:\\Programs\\Islet\\", w), Ok("C:\\Programs\\Islet".into()));
@@ -180,7 +208,7 @@ mod tests {
     fn entry_values() {
         let e = uninstall_entry("C:\\P\\Islet", "1.2.3", 3 * 1024 * 1024 + 1);
         let get = |k: &str| e.iter().find(|(n, _)| *n == k).map(|(_, v)| v);
-        assert_eq!(get("DisplayName"), Some(&Value::Str("Islet".into())));
+        assert_eq!(get("DisplayName"), Some(&Value::Str("Islet Desktop".into())));
         assert_eq!(get("DisplayVersion"), Some(&Value::Str("1.2.3".into())));
         assert_eq!(get("Publisher"), Some(&Value::Str("The Islet Authors".into())));
         assert_eq!(get("DisplayIcon"), Some(&Value::Str("C:\\P\\Islet\\islet.exe,0".into())));
@@ -190,5 +218,15 @@ mod tests {
         assert_eq!(get("NoModify"), Some(&Value::Dword(1)));
         assert_eq!(get("NoRepair"), Some(&Value::Dword(1)));
         assert_eq!(run_value("C:\\P\\Islet"), "\"C:\\P\\Islet\\islet.exe\"");
+    }
+
+    #[test]
+    fn in_dir_checks_the_folder() {
+        assert!(in_dir("C:\\P\\Islet\\islet.exe", "C:\\P\\Islet"));
+        assert!(in_dir("c:\\p\\islet\\Uninstall.exe", "C:\\P\\Islet\\"));
+        assert!(!in_dir("C:\\P\\Islet2\\islet.exe", "C:\\P\\Islet"));
+        assert!(!in_dir("D:\\Portable\\islet.exe", "C:\\P\\Islet"));
+        assert!(!in_dir("C:\\P\\Islet", "C:\\P\\Islet"));
+        assert!(!in_dir("C:\\x.exe", ""));
     }
 }

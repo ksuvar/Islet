@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "オーディオ出力を切り替えられませんでした",
   "notice.hotkeys_taken": "一部のショートカットは使用中です",
   "notice.hotkeys_taken_body": "{keys} はすでに別のアプリが使っています。設定 > キー で別のキーを選んでください。",
-  "welcome.title": "Islet へようこそ",
+  "welcome.title": "Islet Desktop へようこそ",
   "welcome.body": "アイランドにポインターを置くか {key} を押すと開きます。",
   "welcome.body_no_key": "アイランドにポインターを置くか、トレイアイコンをクリックすると開きます。",
   "tour.1.title": "カードを開く",

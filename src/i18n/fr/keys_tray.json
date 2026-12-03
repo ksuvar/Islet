@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "Impossible de changer la sortie audio",
   "notice.hotkeys_taken": "Certains raccourcis sont déjà pris",
   "notice.hotkeys_taken_body": "Une autre app utilise déjà {keys}. Choisissez d'autres touches dans Paramètres > Raccourcis.",
-  "welcome.title": "Bienvenue dans Islet",
+  "welcome.title": "Bienvenue dans Islet Desktop",
   "welcome.body": "Posez le pointeur sur l'île pour l'ouvrir, ou appuyez sur {key}.",
   "welcome.body_no_key": "Posez le pointeur sur l'île pour l'ouvrir, ou cliquez sur l'icône de notification.",
   "tour.1.title": "Ouvrir la carte",

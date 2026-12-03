@@ -1,0 +1,19 @@
+{
+  "usage.weekly": "Weekly",
+  "usage.days": "{n} d",
+  "usage.hours": "{n} h",
+  "usage.minutes": "{n} min",
+  "usage.dur_dh": "{d} d {h} h",
+  "usage.dur_hm": "{h} h {m} m",
+  "usage.dur_m": "{m} m",
+  "h.limits": "Plan limits",
+  "h.limits.hint": "How much of your plan's 5 hour and weekly limits you have used. Islet only reads what the tools write on this PC and sends nothing.",
+  "s.agents.limits": "Show plan limits in the Agents tab",
+  "s.agents.limits.hint": "Codex: read from its session logs. Claude Code: needs the connector below. Gemini CLI and other tools do not write their limits to a local file, so they are not shown.",
+  "s.agents.limits_on_pill": "Show usage limits while the island is closed",
+  "s.agents.limits_on_pill.hint": "The resting pill shows the most used limit when nothing more important is on it. Updates at most once a minute.",
+  "agent.claude_limits.hint": "Sets Claude Code's status line to send its plan limits to Islet. The line itself stays empty. Only works for Pro, Max and Ultra plans, and only if you have no status line of your own. A status line in a project's own settings replaces it in that project.",
+  "usage.updated": "Updated {t} ago",
+  "usage.reset": "Reset",
+  "agent.claude_limits": "Claude Code plan limits"
+}

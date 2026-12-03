@@ -6,7 +6,7 @@
   "upd.check": "Check for updates",
   "upd.check_now": "Check now",
   "upd.checking": "Checking…",
-  "upd.available": "Islet {v} is available",
+  "upd.available": "Islet Desktop {v} is available",
   "upd.update": "Update",
   "upd.later": "Later",
   "upd.skip": "Skip this version",
@@ -22,6 +22,6 @@
   "upd.tab": "Update",
   "upd.you_have": "You have {v}.",
   "webview.missing": "Settings need the Microsoft Edge WebView2 Runtime",
-  "webview.missing_body": "Islet works without it, but the settings window and the web tab cannot open. Install it from Microsoft, then open Settings again.",
+  "webview.missing_body": "Islet Desktop works without it, but the settings window and the web tab cannot open. Install it from Microsoft, then open Settings again.",
   "webview.get": "Get WebView2"
 }

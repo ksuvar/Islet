@@ -1,0 +1,19 @@
+{
+  "usage.weekly": "Haftalık",
+  "usage.days": "{n} g",
+  "usage.hours": "{n} sa",
+  "usage.minutes": "{n} dk",
+  "usage.dur_dh": "{d} g {h} sa",
+  "usage.dur_hm": "{h} sa {m} dk",
+  "usage.dur_m": "{m} dk",
+  "h.limits": "Plan sınırları",
+  "h.limits.hint": "Planınızın 5 saatlik ve haftalık sınırlarının ne kadarını kullandığınızı gösterir. Islet yalnızca araçların bu bilgisayara yazdıklarını okur ve hiçbir şey göndermez.",
+  "s.agents.limits": "Plan sınırlarını Ajanlar sekmesinde göster",
+  "s.agents.limits.hint": "Codex: oturum kayıtlarından okunur. Claude Code: aşağıdaki bağlayıcı gerekir. Gemini CLI ve diğer araçlar sınırlarını yerel bir dosyaya yazmadığı için gösterilmez.",
+  "s.agents.limits_on_pill": "Ada kapalıyken kullanım sınırlarını göster",
+  "s.agents.limits_on_pill.hint": "Daha önemli bir şey yokken dinlenen hap en çok kullanılan sınırı gösterir. En fazla dakikada bir güncellenir.",
+  "agent.claude_limits.hint": "Claude Code'un durum satırını plan sınırlarını Islet'e gönderecek şekilde ayarlar. Satırın kendisi boş kalır. Yalnızca Pro, Max ve Ultra planlarında ve kendi durum satırınız yoksa çalışır. Bir projenin kendi ayarlarındaki durum satırı o projede bunun yerine geçer.",
+  "usage.updated": "{t} önce güncellendi",
+  "usage.reset": "Sıfırlandı",
+  "agent.claude_limits": "Claude Code plan sınırları"
+}

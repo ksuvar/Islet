@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "Ses çıkışı değiştirilemedi",
   "notice.hotkeys_taken": "Bazı kısayollar kullanımda",
   "notice.hotkeys_taken_body": "{keys} başka bir uygulama tarafından kullanılıyor. Ayarlar > Tuşlar'dan başka tuşlar seçin.",
-  "welcome.title": "Islet'e hoş geldiniz",
+  "welcome.title": "Islet Desktop'a hoş geldiniz",
   "welcome.body": "Açmak için işaretçiyi adanın üzerinde bekletin ya da {key} tuşlarına basın.",
   "welcome.body_no_key": "Açmak için işaretçiyi adanın üzerinde bekletin ya da sistem tepsisi simgesine tıklayın.",
   "tour.1.title": "Kartı açın",

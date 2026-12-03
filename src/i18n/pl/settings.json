@@ -233,7 +233,7 @@
   "ui.safe_mode": "Tryb awaryjny",
   "ui.data_folder": "Folder danych",
   "ui.open": "Otwórz",
-  "ui.safe_banner": "Islet uruchomił się w trybie awaryjnym. Włączaj funkcje po kolei albo uruchom Islet ponownie normalnie.",
+  "ui.safe_banner": "Islet Desktop uruchomił się w trybie awaryjnym. Włączaj funkcje po kolei albo uruchom Islet ponownie normalnie.",
   "ui.auto_place": "Miasto Twojej strefy czasowej",
   "ui.date_format": "RRRR-MM-DD",
   "ui.default_camera": "Kamera domyślna",

@@ -25,7 +25,7 @@ fn main() {
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap_or_default());
     // The name tools/build.ps1 publishes (dist\IsletSetup-<v>.exe).
     let file_name = format!("IsletSetup-{ver}.exe");
-    let info = winres::Info { version: &ver, description: "Islet Setup", original_filename: &file_name };
+    let info = winres::Info { version: &ver, description: "Islet Desktop Setup", original_filename: &file_name };
     winres::embed(&dir.join("../assets/islet.ico"), &info, &out.join("setup.res"));
     let payload = std::env::var_os("ISLET_PAYLOAD_DIR").map(PathBuf::from);
     let file = |name: &str| -> PathBuf {

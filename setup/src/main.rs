@@ -1,7 +1,8 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 //! islet-setup: Islet's per-user installer (one window, no admin rights) and uninstaller.
 //!   islet-setup.exe                 the setup window
-//!   islet-setup.exe /S [/D=<dir>]   silent install or in-place upgrade, then starts Islet (used by updates)
+//!   islet-setup.exe /S [/D=<dir>]   silent install or in-place upgrade, then starts Islet (used by updates;
+//!                                   never passes the first-run choices)
 //!   islet-setup.exe /uninstall [/S] [/KEEPSETTINGS=0|1]
 //!                                   Settings > Apps; asks whether to keep settings unless /S or /KEEPSETTINGS
 
@@ -17,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, w};
 
 fn message(text: &str, style: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
-    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("Islet"), style) }
+    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("Islet Desktop"), style) }
 }
 
 fn silent_install(dir: Option<String>) -> i32 {
@@ -30,7 +31,7 @@ fn silent_install(dir: Option<String>) -> i32 {
     install::close_islet(std::time::Duration::from_secs(15));
     let r = install::install(&install::Options { dir: dir.clone(), desktop, startup });
     // Start Islet either way: the old version is still there when the upgrade failed.
-    install::launch(&dir);
+    let _ = install::launch(&dir, &[]);
     if r.is_ok() { 0 } else { 1 }
 }
 

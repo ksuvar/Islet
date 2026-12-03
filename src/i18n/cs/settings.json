@@ -233,7 +233,7 @@
   "ui.safe_mode": "Nouzový režim",
   "ui.data_folder": "Složka dat",
   "ui.open": "Otevřít",
-  "ui.safe_banner": "Islet se spustil v nouzovém režimu. Zapínejte funkce jednu po druhé, nebo Islet restartujte normálně.",
+  "ui.safe_banner": "Islet Desktop se spustil v nouzovém režimu. Zapínejte funkce jednu po druhé, nebo Islet restartujte normálně.",
   "ui.auto_place": "Město vašeho časového pásma",
   "ui.date_format": "RRRR-MM-DD",
   "ui.default_camera": "Výchozí kamera",

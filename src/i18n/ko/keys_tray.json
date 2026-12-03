@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "오디오 출력을 전환하지 못했습니다",
   "notice.hotkeys_taken": "일부 단축키가 이미 사용 중입니다",
   "notice.hotkeys_taken_body": "{keys}을(를) 다른 앱이 이미 사용 중입니다. 설정 > 단축키에서 다른 키를 고르세요.",
-  "welcome.title": "Islet에 오신 것을 환영합니다",
+  "welcome.title": "Islet Desktop에 오신 것을 환영합니다",
   "welcome.body": "아일랜드에 포인터를 올리거나 {key}을(를) 누르면 열립니다.",
   "welcome.body_no_key": "아일랜드에 포인터를 올리거나 트레이 아이콘을 클릭하면 열립니다.",
   "tour.1.title": "카드 열기",

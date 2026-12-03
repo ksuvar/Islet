@@ -233,7 +233,7 @@
   "ui.safe_mode": "เซฟโหมด",
   "ui.data_folder": "โฟลเดอร์ข้อมูล",
   "ui.open": "เปิด",
-  "ui.safe_banner": "Islet เริ่มในเซฟโหมด เปิดฟีเจอร์กลับทีละอย่าง หรือเริ่ม Islet ใหม่ตามปกติ",
+  "ui.safe_banner": "Islet Desktop เริ่มในเซฟโหมด เปิดฟีเจอร์กลับทีละอย่าง หรือเริ่ม Islet ใหม่ตามปกติ",
   "ui.auto_place": "เมืองตามเขตเวลาของคุณ",
   "ui.date_format": "YYYY-MM-DD",
   "ui.default_camera": "กล้องเริ่มต้น",

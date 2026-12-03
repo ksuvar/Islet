@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "Couldn't switch the sound output",
   "notice.hotkeys_taken": "Some shortcuts are in use",
   "notice.hotkeys_taken_body": "Another app already uses {keys}. Pick other keys in Settings > Keys.",
-  "welcome.title": "Welcome to Islet",
+  "welcome.title": "Welcome to Islet Desktop",
   "welcome.body": "Rest the pointer on the island to open it, or press {key}.",
   "welcome.body_no_key": "Rest the pointer on the island to open it, or click the tray icon.",
   "tour.1.title": "Open the card",

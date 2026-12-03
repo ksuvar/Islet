@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "Impossibile cambiare l'uscita audio",
   "notice.hotkeys_taken": "Alcune scorciatoie sono già in uso",
   "notice.hotkeys_taken_body": "Un'altra app usa già {keys}. Scegli altri tasti in Impostazioni > Tasti.",
-  "welcome.title": "Benvenuto in Islet",
+  "welcome.title": "Benvenuto in Islet Desktop",
   "welcome.body": "Ferma il puntatore sull'isola per aprirla, oppure premi {key}.",
   "welcome.body_no_key": "Ferma il puntatore sull'isola per aprirla, oppure fai clic sull'icona nell'area di notifica.",
   "tour.1.title": "Apri la scheda",

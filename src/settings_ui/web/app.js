@@ -174,14 +174,23 @@ const Islet = (() => {
     html.toggle("hc-system", a.higher_contrast === "system");
     html.toggle("rm", a.reduce_motion === "on");
     html.toggle("rm-system", a.reduce_motion !== "off" && a.reduce_motion !== "on");
+    applyGlass();
   }
 
-  /** Windows light/dark, Mica and accent (`meta.theme`, refreshed by `{op:"theme"}`). Windows Settings
+  /** Glass look (Rust decides from the surface, the option, the OS, transparency effects and higher
+   *  contrast); higher contrast keeps the solid page here too, so a change shows before Rust restyles. */
+  function applyGlass() {
+    const hc = (S.accessibility || {}).higher_contrast;
+    const high = hc === "on" || (hc !== "off" && matchMedia("(prefers-contrast: more)").matches);
+    document.documentElement.classList.toggle("glass", !!(M.theme || {}).glass && !high);
+  }
+
+  /** Windows light/dark, glass and accent (`meta.theme`, refreshed by `{op:"theme"}`). Windows Settings
    *  fills accent controls with AccentDark1 on light and AccentLight2 on dark; links use Dark2 / Light3. */
   function applyTheme(th = {}) {
     const html = document.documentElement;
     html.classList.toggle("dark", !!th.dark);
-    html.classList.toggle("mica", !!th.mica);
+    applyGlass();
     const a = th.accent || {};
     const set = (k, c) => (c ? html.style.setProperty(k, c) : html.style.removeProperty(k));
     set("--acc-l", a.dark1); set("--acc-d", a.light2); set("--link-l", a.dark2); set("--link-d", a.light3);
@@ -222,12 +231,13 @@ const Islet = (() => {
       S = m.settings; T = m.strings || {}; M = m.meta || {};
       document.documentElement.lang = M.language || "en";
       document.documentElement.dir = ["ar"].includes(M.language) ? "rtl" : "ltr";
-      document.title = t("settings.title", "Islet");
+      document.title = t("settings.title", "Islet Desktop");
       applyTheme(M.theme);
+      $("brand").textContent = t("app.name", "Islet Desktop");
       $("ver").textContent = M.version || "";
       $("search").placeholder = t("ui.search");
       $("search").setAttribute("aria-label", t("ui.search"));
-      $("pages").setAttribute("aria-label", t("settings.title", "Islet"));
+      $("pages").setAttribute("aria-label", t("settings.title", "Islet Desktop"));
       banner();
       render();
     } else if (m.op === "changed") {

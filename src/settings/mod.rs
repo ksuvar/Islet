@@ -127,13 +127,15 @@ section!(Appearance {
     /// OLED: dim the island after this many idle minutes (0 = never).
     oled_auto_dim_min: u32 = 0u32,
     /// Glass surface: backdrop blur radius (DIP).
-    glass_blur: f32 = 24.0f32,
+    glass_blur: f32 = 2.0f32,
     /// Glass surface: edge refraction, tint and rim highlight strength (percent).
-    glass_refraction: f32 = 60.0f32,
-    glass_tint: f32 = 20.0f32,
-    glass_highlight: f32 = 60.0f32,
+    glass_refraction: f32 = 70.0f32,
+    glass_tint: f32 = 40.0f32,
+    glass_highlight: f32 = 70.0f32,
     /// Glass surface: chromatic fringe at the rim.
     glass_fringe: bool = true,
+    /// With the Glass surface, the settings window is glass too (Windows 11 22H2+, transparency effects on).
+    glass_settings: bool = true,
     /// Restyle Windows' own flyouts to match (Windows 11 only; reverted when Islet exits).
     style_panels: bool = true,
     style_notification_center: bool = true,
@@ -191,7 +193,8 @@ section!(Taskbar {
     position: TaskbarPosition = TaskbarPosition::Bottom,
     every_screen: bool = true,
     per_screen_apps: bool = true,
-    hide_over_maximized: bool = true,
+    /// Off by default: a taskbar that drops to a 2 px line over every maximized window hides the dock effect.
+    hide_over_maximized: bool = false,
     previews: bool = true,
     start_menu: bool = true,
     win_number: bool = true,
@@ -201,7 +204,7 @@ section!(Taskbar {
     alt_tab: bool = false,
     alt_tab_style: AltTabStyle = AltTabStyle::Ring,
     show_all_tray_icons: bool = false,
-    hide_windows_taskbar: bool = false,
+    hide_windows_taskbar: bool = true,
     autohide_when_side: bool = false,
     pinned: Vec<String> = Vec::<String>::new(),
 });
@@ -391,6 +394,10 @@ section!(Agents {
     notify_done: bool = true,
     /// Names of custom agents allowed to report through the HTTP endpoint.
     custom: Vec<String> = Vec::<String>::new(),
+    /// Plan usage limits (Codex session logs, Claude Code status line) in the Agents tab.
+    limits: bool = true,
+    /// The resting pill shows the most used limit (below music and other activities).
+    limits_on_pill: bool = false,
 });
 
 section!(Tools {

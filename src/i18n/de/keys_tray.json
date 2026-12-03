@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "Audioausgabe konnte nicht gewechselt werden",
   "notice.hotkeys_taken": "Einige Tastenkürzel sind belegt",
   "notice.hotkeys_taken_body": "Eine andere App nutzt bereits {keys}. Wähle andere Tasten unter Einstellungen > Tasten.",
-  "welcome.title": "Willkommen bei Islet",
+  "welcome.title": "Willkommen bei Islet Desktop",
   "welcome.body": "Lass den Zeiger auf der Insel ruhen, um sie zu öffnen, oder drücke {key}.",
   "welcome.body_no_key": "Lass den Zeiger auf der Insel ruhen, um sie zu öffnen, oder klicke auf das Symbol im Infobereich.",
   "tour.1.title": "Karte öffnen",

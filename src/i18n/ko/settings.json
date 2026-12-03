@@ -233,7 +233,7 @@
   "ui.safe_mode": "안전 모드",
   "ui.data_folder": "데이터 폴더",
   "ui.open": "열기",
-  "ui.safe_banner": "Islet이 안전 모드로 시작했습니다. 기능을 하나씩 다시 켜거나 Islet을 정상적으로 다시 시작하세요.",
+  "ui.safe_banner": "Islet Desktop이 안전 모드로 시작했습니다. 기능을 하나씩 다시 켜거나 Islet을 정상적으로 다시 시작하세요.",
   "ui.auto_place": "내 시간대의 도시",
   "ui.date_format": "YYYY-MM-DD",
   "ui.default_camera": "기본 카메라",

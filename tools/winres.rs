@@ -114,7 +114,7 @@ fn version_info(info: &Info) -> Vec<u8> {
         ("InternalName", info.original_filename.trim_end_matches(".exe")),
         ("LegalCopyright", "Copyright The Islet Authors. GPL-3.0-or-later"),
         ("OriginalFilename", info.original_filename),
-        ("ProductName", "Islet"),
+        ("ProductName", "Islet Desktop"),
         ("ProductVersion", info.version),
     ]
     .iter()

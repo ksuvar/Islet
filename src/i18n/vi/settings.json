@@ -233,7 +233,7 @@
   "ui.safe_mode": "Chế độ an toàn",
   "ui.data_folder": "Thư mục dữ liệu",
   "ui.open": "Mở",
-  "ui.safe_banner": "Islet đã khởi động ở chế độ an toàn. Bật lại từng tính năng một, hoặc khởi động lại Islet như bình thường.",
+  "ui.safe_banner": "Islet Desktop đã khởi động ở chế độ an toàn. Bật lại từng tính năng một, hoặc khởi động lại Islet như bình thường.",
   "ui.auto_place": "Thành phố theo múi giờ của bạn",
   "ui.date_format": "YYYY-MM-DD",
   "ui.default_camera": "Camera mặc định",

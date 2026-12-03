@@ -233,7 +233,7 @@
   "ui.safe_mode": "Güvenli mod",
   "ui.data_folder": "Veri klasörü",
   "ui.open": "Aç",
-  "ui.safe_banner": "Islet güvenli modda başladı. Özellikleri tek tek yeniden açın ya da Islet'i normal şekilde yeniden başlatın.",
+  "ui.safe_banner": "Islet Desktop güvenli modda başladı. Özellikleri tek tek yeniden açın ya da Islet'i normal şekilde yeniden başlatın.",
   "ui.auto_place": "Saat diliminizin şehri",
   "ui.date_format": "YYYY-AA-GG",
   "ui.default_camera": "Varsayılan kamera",

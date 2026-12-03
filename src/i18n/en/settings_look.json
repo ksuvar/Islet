@@ -1,0 +1,4 @@
+{
+  "s.appearance.glass_settings": "Use glass for the Settings window",
+  "s.appearance.glass_settings.hint": "The Settings window becomes see-through like the island. Needs Windows 11 22H2 or later and transparency effects on."
+}

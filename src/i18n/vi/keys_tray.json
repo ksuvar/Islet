@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "Không đổi được đầu ra âm thanh",
   "notice.hotkeys_taken": "Một số phím tắt đang bị dùng",
   "notice.hotkeys_taken_body": "Ứng dụng khác đã dùng {keys}. Chọn phím khác trong Cài đặt > Phím tắt.",
-  "welcome.title": "Chào mừng bạn đến với Islet",
+  "welcome.title": "Chào mừng bạn đến với Islet Desktop",
   "welcome.body": "Dừng con trỏ trên đảo để mở, hoặc nhấn {key}.",
   "welcome.body_no_key": "Dừng con trỏ trên đảo để mở, hoặc bấm vào biểu tượng khay.",
   "tour.1.title": "Mở thẻ",

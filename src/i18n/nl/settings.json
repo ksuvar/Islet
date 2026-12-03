@@ -233,7 +233,7 @@
   "ui.safe_mode": "Veilige modus",
   "ui.data_folder": "Gegevensmap",
   "ui.open": "Openen",
-  "ui.safe_banner": "Islet is gestart in veilige modus. Zet functies één voor één weer aan, of start Islet normaal opnieuw.",
+  "ui.safe_banner": "Islet Desktop is gestart in veilige modus. Zet functies één voor één weer aan, of start Islet normaal opnieuw.",
   "ui.auto_place": "Stad van je tijdzone",
   "ui.date_format": "JJJJ-MM-DD",
   "ui.default_camera": "Standaardcamera",

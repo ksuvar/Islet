@@ -247,6 +247,7 @@ pub struct Island {
     hidden: bool,
     tab_hover: Option<usize>,
     t0: Instant,
+    /// Burn-in offset of the content (OLED). The body never moves: a notch must stay on the screen edge.
     shift: (f32, f32),
     /// Biggest card (DIPs at open size 100 %) the surfaces were sized for.
     max_card: (f32, f32),
@@ -430,7 +431,7 @@ impl Island {
                 CreateWindowExW(
                     WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED,
                     CLASS,
-                    w!("Islet"),
+                    w!("Islet Desktop"),
                     WS_POPUP,
                     mon.left,
                     mon.top,
@@ -1307,6 +1308,8 @@ impl Island {
         crate::log_info!("island: hidden={hidden}");
         self.sync_bar(ctx, false);
         self.snapshot(ctx);
+        // Features with a pill-only refresh stop it while hidden and start it again when shown.
+        ctx.emit(Event::Custom("island.hidden", serde_json::Value::Bool(hidden)));
     }
 
     pub(crate) fn apply(&mut self, ctx: &mut Ctx, cmds: Vec<Cmd>) {
@@ -1463,7 +1466,7 @@ impl Island {
             more |= w.top.step(dt, cfg.spring);
             let mut dirty = all || springs(&*w) != before;
 
-            let base = cfg.body(w.surf, w.w.value.max(1.0), w.h.value.max(1.0)).offset(self.shift.0, self.shift.1);
+            let base = cfg.body(w.surf, w.w.value.max(1.0), w.h.value.max(1.0));
             let body = base.offset(0.0, w.top.value);
             let (k, origin) = (w.k, w.origin);
             let px = |a: Rect| RECT {
@@ -1563,13 +1566,15 @@ impl Island {
             self.tabbar().into_iter().map(|(t, r)| (t, r, if t == GEAR { '\u{E713}' } else { self.tabs[t].icon() })).collect();
         let (cw, ch) = self.card_content_size();
         let small_dims = self.dims(self.wins[i].small);
-        let Island { wins, tabs, tab, acts, hud, notice, material, cfg, tab_hover, dot: pdot, dot_hover, .. } = self;
+        let Island { wins, tabs, tab, acts, hud, notice, material, cfg, tab_hover, dot: pdot, dot_hover, shift, .. } = self;
+        let (shx, shy) = *shift;
         let w = &mut wins[i];
         let (radius, card, fade, small) = (w.r.value, w.card.value, w.fade.value, w.small);
         let (monitor, screen_origin, k) = (w.mon, w.origin, w.k);
         let ok = cfg.open_k;
         let side = cfg.side();
         let origin = if side { (body.cx() - cw * ok / 2.0, body.cy() - ch * ok / 2.0) } else { (body.cx() - cw * ok / 2.0, body.y) };
+        let origin = (origin.0 + shx, origin.1 + shy);
         w.card_origin = origin;
         let edge = cfg.edge();
         let (notch, ear) = (cfg.notch, cfg.ear());
@@ -1596,7 +1601,8 @@ impl Island {
                         Rect::new(body.cx() - sw / 2.0, body.y, sw, sh)
                     } else {
                         Rect::new(body.cx() - sw / 2.0, body.cy() - sh / 2.0, sw, sh)
-                    };
+                    }
+                    .offset(shx, shy);
                     match small {
                         State::Hud => {
                             if let Some(h) = hud {

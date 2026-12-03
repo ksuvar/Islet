@@ -6,6 +6,7 @@
 mod app;
 mod crash;
 mod event;
+mod first_run;
 mod gfx;
 mod huds;
 mod i18n;

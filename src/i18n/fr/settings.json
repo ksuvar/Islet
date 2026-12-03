@@ -233,7 +233,7 @@
   "ui.safe_mode": "Mode sans échec",
   "ui.data_folder": "Dossier des données",
   "ui.open": "Ouvrir",
-  "ui.safe_banner": "Islet a démarré en mode sans échec. Réactivez les fonctions une par une, ou redémarrez Islet normalement.",
+  "ui.safe_banner": "Islet Desktop a démarré en mode sans échec. Réactivez les fonctions une par une, ou redémarrez Islet normalement.",
   "ui.auto_place": "Ville de votre fuseau horaire",
   "ui.date_format": "AAAA-MM-JJ",
   "ui.default_camera": "Caméra par défaut",

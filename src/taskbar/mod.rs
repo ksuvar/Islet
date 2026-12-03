@@ -68,6 +68,8 @@ pub struct Taskbar {
     /// (app key, seconds) of launch bounces.
     bounces: Vec<(String, f32)>,
     preview: Option<Preview>,
+    /// (bar, app) the preview was opened for: that bar stays magnified around it while the preview is up.
+    held: Option<(usize, usize)>,
     /// (bar, app) the pointer rests on.
     hover: Option<(usize, usize)>,
     hotkeys: Vec<i32>,
@@ -284,24 +286,30 @@ impl Taskbar {
         (self.wins.iter().map(|w| w.hwnd).collect(), self.fg, self.bars.iter().map(|b| (b.apps.clone(), b.shown)).collect())
     }
 
+    /// Re-aims magnification and draws every bar; starts frames when springs or the region still move.
     fn render(&mut self, ctx: &mut Ctx) {
         let s = ctx.settings().clone();
         let m = bar::metrics(&s);
-        let animating = self.ticking;
-        let model = Model { wins: &self.wins, fg: self.fg, status: &self.status, media: self.media.as_ref(), bounces: &self.bounces, settings: &s };
+        let still = crate::gfx::anim::reduce_motion(&s);
+        let preview = self.preview.as_ref().is_some_and(|p| p.visible());
+        let model = Model { wins: &self.wins, fg: self.fg, status: &self.status, media: self.media.as_ref(), bounces: &self.bounces, settings: &s, preview };
+        let held = self.held.filter(|_| preview);
         let mut lost = false;
-        for b in &mut self.bars {
-            b.aim(&ctx.gpu, &m, &model);
-            if !animating {
+        for (bi, b) in self.bars.iter_mut().enumerate() {
+            b.aim(&ctx.gpu, &m, &model, held.filter(|h| h.0 == bi).map(|h| h.1));
+            if still {
                 b.dock.snap();
             }
-            if let Err(e) = b.render(&ctx.gpu, &mut self.icons, &m, &model, animating) {
+            if let Err(e) = b.render(&ctx.gpu, &mut self.icons, &m, &model) {
                 lost |= crate::gfx::is_device_lost(&e);
                 crate::log_warn!("taskbar: draw: {e}");
             }
         }
         if lost {
             ctx.device_lost();
+        }
+        if self.bars.iter().any(|b| !b.dock.settled() || b.region_pending()) {
+            self.animate(ctx);
         }
     }
 
@@ -328,6 +336,7 @@ impl Taskbar {
         let Some(anchor) = b.screen_rect(Hit::App(ai)) else { return };
         let wins: Vec<(isize, String)> = app.wins.iter().filter_map(|&i| self.wins.get(i)).map(|w| (w.hwnd, w.title.clone())).collect();
         let (key, mon, edge) = (app.key.clone(), b.mon, b.geo.edge);
+        self.held = Some((bi, ai));
         if self.preview.is_none() {
             self.preview = Preview::new(&ctx.gpu).inspect_err(|e| crate::log_warn!("taskbar: preview: {e}")).ok();
         }
@@ -339,9 +348,14 @@ impl Taskbar {
         }
     }
 
-    fn hide_preview(&mut self) {
+    /// Hides the preview; the bar it held magnified springs back.
+    fn hide_preview(&mut self, ctx: &mut Ctx) {
         if let Some(p) = &mut self.preview {
+            let was = p.visible();
             p.hide();
+            if was {
+                self.animate(ctx);
+            }
         }
     }
 
@@ -351,7 +365,7 @@ impl Taskbar {
         let found = self.bars.iter().enumerate().find_map(|(bi, b)| b.apps.iter().position(|a| a.key == key).map(|ai| (bi, ai)));
         match found {
             Some((bi, ai)) if !self.bars[bi].apps[ai].wins.is_empty() => self.show_preview(ctx, bi, ai),
-            _ => self.hide_preview(),
+            _ => self.hide_preview(ctx),
         }
     }
 
@@ -391,7 +405,7 @@ impl Taskbar {
 
     fn app_menu(&mut self, ctx: &mut Ctx, bi: usize, ai: usize) {
         let Some(app) = self.bars.get(bi).and_then(|b| b.apps.get(ai)).cloned() else { return };
-        self.hide_preview();
+        self.hide_preview(ctx);
         let n = app.wins.len();
         let mut items = vec![(2, t("tb.new_window")), (1, t(if app.pin.is_some() { "tb.unpin" } else { "tb.pin" }))];
         if n > 0 {
@@ -498,6 +512,13 @@ impl Taskbar {
         match input {
             Input::Move(x, y) => {
                 let p = b.local(x, y);
+                if !b.over(p.0, p.1) {
+                    // Above the body (the room kept for magnified icons and the tooltip): off the bar.
+                    if b.pointer.is_some() {
+                        self.pointer_left(ctx, bi);
+                    }
+                    return;
+                }
                 let first = b.pointer.is_none();
                 b.pointer = Some(p);
                 ctx.timers.kill(T_REHIDE);
@@ -524,21 +545,13 @@ impl Taskbar {
                         }
                     }
                 }
-                if first || reveal || ctx.settings().taskbar.dock_effect {
-                    self.animate(ctx);
-                }
+                // One frame re-aims the springs (and redraws hover); frames continue only while they move.
+                self.animate(ctx);
                 if reveal || first {
                     self.render(ctx);
                 }
             }
-            Input::Leave => {
-                b.pointer = None;
-                self.hover = None;
-                ctx.timers.kill(T_PREVIEW);
-                ctx.timers.set(T_PREVIEW_HIDE, 300, false);
-                ctx.timers.set(T_REHIDE, 700, false);
-                self.animate(ctx);
-            }
+            Input::Leave => self.pointer_left(ctx, bi),
             Input::Up(x, y) => {
                 let p = b.local(x, y);
                 if let Some(h) = b.hit(p.0, p.1) {
@@ -575,6 +588,18 @@ impl Taskbar {
             }
             _ => {}
         }
+    }
+
+    /// The pointer left bar `bi` (or moved above its body): everything springs back.
+    fn pointer_left(&mut self, ctx: &mut Ctx, bi: usize) {
+        if let Some(b) = self.bars.get_mut(bi) {
+            b.pointer = None;
+        }
+        self.hover = None;
+        ctx.timers.kill(T_PREVIEW);
+        ctx.timers.set(T_PREVIEW_HIDE, 300, false);
+        ctx.timers.set(T_REHIDE, 700, false);
+        self.animate(ctx);
     }
 
     fn hotkey(&mut self, ctx: &mut Ctx, id: i32) {
@@ -653,7 +678,7 @@ impl Feature for Taskbar {
                 }
                 match act {
                     Some(preview::Act::Activate(h)) => {
-                        self.hide_preview();
+                        self.hide_preview(ctx);
                         apps::activate(HWND(h as _));
                     }
                     Some(preview::Act::Close(h)) => apps::close(HWND(h as _)),
@@ -673,11 +698,13 @@ impl Feature for Taskbar {
             Event::Timer(T_PREVIEW) => {
                 if let Some((bi, ai)) = self.hover {
                     self.show_preview(ctx, bi, ai);
+                    // The name tooltip gives way to the preview.
+                    self.render(ctx);
                 }
             }
             Event::Timer(T_PREVIEW_HIDE) => {
                 if self.hover.is_none() && !self.preview.as_ref().is_some_and(|p| p.inside) {
-                    self.hide_preview();
+                    self.hide_preview(ctx);
                     ctx.timers.set(T_REHIDE, 400, false);
                 }
             }
@@ -698,7 +725,7 @@ impl Feature for Taskbar {
                     let _ = p.rebuild(&ctx.gpu);
                 }
                 self.start = None;
-                        self.render(ctx);
+                self.render(ctx);
             }
             _ => {}
         }
@@ -711,23 +738,16 @@ impl Feature for Taskbar {
         let mut more = false;
         for b in &mut self.bars {
             more |= b.dock.step(dt);
+            more |= b.material_animating();
         }
         for (_, t) in &mut self.bounces {
             *t += dt;
         }
         self.bounces.retain(|(_, t)| *t < dock::BOUNCE_SECS);
         more |= !self.bounces.is_empty();
-        // Pointer still over a bar: keep rendering so magnification follows it.
-        let over = self.bars.iter().any(|b| b.pointer.is_some());
-        let expanded = self.bars.iter().any(|b| b.is_expanded());
-        self.ticking = more || over;
-        if more || over || expanded {
-            self.render(ctx);
-        }
-        if !self.ticking {
-            // Settled: shrink the windows back to the shape.
-            self.render(ctx);
-        }
+        // Rendering re-aims at the pointer; a still pointer over settled icons draws no more frames.
+        self.render(ctx);
+        self.ticking = more || self.bars.iter().any(|b| !b.dock.settled() || b.region_pending());
         self.ticking
     }
 

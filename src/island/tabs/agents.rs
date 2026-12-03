@@ -227,6 +227,14 @@ impl AgentsTab {
         }
     }
 
+    /// Height of the sessions part (the plan limits block goes under it).
+    fn base_h(&self) -> f32 {
+        match self.rows_on_page() {
+            0 => 112.0,
+            n => HEAD + n as f32 * (ROW + GAP) - GAP + 10.0,
+        }
+    }
+
     fn row_rect(r: Rect, i: usize) -> Rect {
         Rect::new(r.x + 12.0, r.y + HEAD + i as f32 * (ROW + GAP), W - 24.0, ROW)
     }
@@ -375,10 +383,7 @@ impl Tab for AgentsTab {
         s.agents.tab
     }
     fn size(&self) -> (f32, f32) {
-        match self.rows_on_page() {
-            0 => (W, 112.0),
-            n => (W, HEAD + n as f32 * (ROW + GAP) - GAP + 10.0),
-        }
+        (W, self.base_h() + super::agents_usage::height())
     }
 
     fn on_event(&mut self, ctx: &mut Ctx, ev: &Event) {
@@ -413,6 +418,7 @@ impl Tab for AgentsTab {
             self.hover = None;
         }
         self.sync_tick(ctx);
+        super::agents_usage::tab_shown(ctx, visible);
     }
 
     fn animating(&self) -> bool {
@@ -423,6 +429,10 @@ impl Tab for AgentsTab {
         self.hits.clear();
         let p = c.pal;
         let now = Instant::now();
+        let uh = super::agents_usage::height();
+        if uh > 0.0 {
+            super::agents_usage::draw(c, Rect::new(r.x + 14.0, r.y + self.base_h(), W - 28.0, uh), a);
+        }
         if self.sessions.visible().is_empty() {
             c.icon('\u{E756}', Rect::new(r.x, r.y + 14.0, W, 32.0), 24.0, p.fg3.alpha(a));
             c.text(t("agents.empty"), Rect::new(r.x + 20.0, r.y + 50.0, W - 40.0, 22.0), Font::ui(14.0).semibold().center(), p.fg.alpha(a));

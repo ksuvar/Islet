@@ -68,6 +68,7 @@ const FILES: &[(&str, &str)] = assets![
     "app.js" => "text/javascript; charset=utf-8",
     "controls.js" => "text/javascript; charset=utf-8",
     "preview.js" => "text/javascript; charset=utf-8",
+    "islet.svg" => "image/svg+xml",
 ];
 
 macro_rules! pages {
@@ -112,8 +113,8 @@ struct Host {
     sender: Sender,
     controller: Option<ICoreWebView2Controller>,
     webview: Option<ICoreWebView2>,
-    /// Mica backdrop behind a transparent page (Windows 11 22H2+).
-    mica: bool,
+    /// Glass: transient backdrop behind a transparent page (`theme::wants_glass`).
+    glass: bool,
     /// The close animation is covering the window; it is about to be destroyed.
     closing: bool,
 }
@@ -162,6 +163,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
             LRESULT(0)
         }
         WM_DPICHANGED => {
+            crate::shell::set_window_icons(h);
             // Take the size Windows suggests for the new DPI; WM_SIZE then re-fits the WebView.
             if let Some(r) = unsafe { (lp.0 as *const RECT).as_ref() } {
                 unsafe {
@@ -214,7 +216,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
 }
 
 /// Opens (or brings back) the window; returns the new window when one was created, cloaked if `cloaked`.
-fn open(sender: &Sender, anchor: Option<RECT>, cloaked: bool) -> Result<Option<HWND>> {
+fn open(sender: &Sender, anchor: Option<RECT>, cloaked: bool, glass: bool) -> Result<Option<HWND>> {
     if let Some((hwnd, closing)) = HOST.with(|h| h.borrow().as_ref().map(|x| (x.hwnd, x.closing))) {
         unsafe {
             if !closing {
@@ -229,17 +231,13 @@ fn open(sender: &Sender, anchor: Option<RECT>, cloaked: bool) -> Result<Option<H
     unsafe {
         let inst: HINSTANCE = windows::Win32::System::LibraryLoader::GetModuleHandleW(None)?.into();
         let dark = crate::shell::apps_dark();
-        let mica = theme::mica_supported(native::os_build());
-        // A stock brush: never freed. Black is transparent where the frame is extended, so Mica shows before
-        // the page has loaded. The class is registered once; the brush is set per window below because the
-        // theme may have changed since.
-        let bg = HBRUSH(GetStockObject(if dark || mica { BLACK_BRUSH } else { WHITE_BRUSH }).0);
+        let bg = class_brush(dark, glass);
         let wc = WNDCLASSW {
             lpfnWndProc: Some(wndproc),
             hInstance: inst,
             lpszClassName: CLASS,
             hCursor: LoadCursorW(None, IDC_ARROW)?,
-            hIcon: crate::shell::app_icon(),
+            hIcon: crate::shell::app_icon(crate::shell::icon_size(false, 96)),
             hbrBackground: bg,
             ..Default::default()
         };
@@ -262,13 +260,14 @@ fn open(sender: &Sender, anchor: Option<RECT>, cloaked: bool) -> Result<Option<H
             None,
         )?;
         SetClassLongPtrW(hwnd, GCLP_HBRBACKGROUND, bg.0 as isize);
-        theme::apply(hwnd, dark, mica);
+        crate::shell::set_window_icons(hwnd);
+        theme::apply(hwnd, dark, glass);
         if cloaked {
             open_anim::cloak(hwnd, true);
         }
         let _ = ShowWindow(hwnd, SW_SHOW);
         let _ = SetForegroundWindow(hwnd);
-        HOST.with(|x| *x.borrow_mut() = Some(Host { hwnd, sender: sender.clone(), controller: None, webview: None, mica, closing: false }));
+        HOST.with(|x| *x.borrow_mut() = Some(Host { hwnd, sender: sender.clone(), controller: None, webview: None, glass, closing: false }));
 
         let data = crate::log::data_dir().join("WebView2");
         let sender = sender.clone();
@@ -408,25 +407,57 @@ pub fn status(key: &str, text: &str, tone: &str) {
     post(&json!({"op": "status", "key": key, "text": text, "tone": tone}));
 }
 
-/// Transparent over Mica; otherwise the Windows base background (#202020 / #f3f3f3).
+/// A stock brush (never freed). Black is transparent where the frame is extended, so the glass backdrop
+/// shows before the page has loaded; otherwise close to the page base so there is no white flash.
+fn class_brush(dark: bool, glass: bool) -> HBRUSH {
+    HBRUSH(unsafe { GetStockObject(if dark || glass { BLACK_BRUSH } else { WHITE_BRUSH }) }.0)
+}
+
+/// Transparent over the glass backdrop; otherwise the page base colour (`theme::base`).
 fn page_background(ctl: &ICoreWebView2Controller) {
     use w62::core::Interface;
     if let Ok(c2) = ctl.cast::<ICoreWebView2Controller2>() {
-        let v = if crate::shell::apps_dark() { 32 } else { 243 };
-        let a = if mica() { 0 } else { 255 };
+        let c = theme::base(crate::shell::apps_dark());
+        let a = if glass() { 0 } else { 255 };
         unsafe {
-            let _ = c2.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: a, R: v, G: v, B: v });
+            let _ = c2.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: a, R: (c >> 16) as u8, G: (c >> 8) as u8, B: c as u8 });
         }
     }
 }
 
-fn mica() -> bool {
-    HOST.with(|h| h.borrow().as_ref().is_some_and(|x| x.mica))
+fn glass() -> bool {
+    HOST.with(|h| h.borrow().as_ref().is_some_and(|x| x.glass))
+}
+
+fn wants_glass(ctx: &Ctx) -> bool {
+    theme::wants_glass(ctx.settings(), native::os_build(), theme::transparency_effects())
 }
 
 /// Light/dark and accent for the page (`meta` on load, `{op:"theme"}` when Windows changes them).
 fn theme_json() -> Value {
-    json!({"dark": crate::shell::apps_dark(), "accent": theme::accent(), "mica": mica()})
+    json!({"dark": crate::shell::apps_dark(), "accent": theme::accent(), "glass": glass()})
+}
+
+/// Re-applies light/dark and solid/glass to the open window (Windows theme, surface or option changed).
+/// `force` also re-sends the theme when only Windows changed (accent, light/dark).
+fn restyle(ctx: &Ctx, force: bool) {
+    let want = wants_glass(ctx);
+    let Some(h) = HOST.with(|x| x.borrow_mut().as_mut().filter(|x| force || x.glass != want).map(|x| {
+        x.glass = want;
+        x.hwnd
+    })) else {
+        return;
+    };
+    let dark = crate::shell::apps_dark();
+    theme::apply(h, dark, want);
+    unsafe {
+        SetClassLongPtrW(h, GCLP_HBRBACKGROUND, class_brush(dark, want).0 as isize);
+        let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(h), None, true);
+    }
+    if let Some(c) = HOST.with(|h| h.borrow().as_ref().and_then(|x| x.controller.clone())) {
+        page_background(&c);
+    }
+    post(&json!({"op": "theme", "theme": theme_json()}));
 }
 
 fn hwnd() -> Option<HWND> {
@@ -543,7 +574,7 @@ impl Feature for SettingsUi {
 
     fn on_event(&mut self, ctx: &mut Ctx, ev: &Event) {
         match ev {
-            Event::Action(Action::OpenSettings) => match open(&ctx.sender, ctx.island.anchor_rect(), open_anim::active()) {
+            Event::Action(Action::OpenSettings) => match open(&ctx.sender, ctx.island.anchor_rect(), open_anim::active(), wants_glass(ctx)) {
                 Ok(Some(h)) if open_anim::active() => ctx.emit(Event::Custom(open_anim::OPENING, json!(h.0 as isize))),
                 Ok(_) => {}
                 Err(e) => crate::log_warn!("settings: open failed: {e}"),
@@ -553,17 +584,13 @@ impl Feature for SettingsUi {
             Event::Custom("settings_ui.closed", _) => crate::app::schedule_trim(ctx, 5000),
             Event::Custom(PICKED, v) if !v["id"].is_null() => post(&json!({"op": "reply", "id": v["id"], "value": v["value"]})),
             Event::Custom("settings_ui.status", v) => status(v["key"].as_str().unwrap_or_default(), v["text"].as_str().unwrap_or_default(), v["tone"].as_str().unwrap_or_default()),
-            Event::Custom("system.settings", _) if is_open() => {
-                let t = theme_json();
-                if let Some(h) = hwnd() {
-                    theme::apply(h, t["dark"].as_bool().unwrap_or(false), false);
+            Event::Custom("system.settings", _) if is_open() => restyle(ctx, true),
+            Event::SettingsChanged(paths) if is_open() => {
+                post(&json!({"op": "changed", "paths": paths, "settings": snapshot(ctx)}));
+                if ["appearance.surface", "appearance.glass_settings", "accessibility.higher_contrast"].iter().any(|p| crate::settings::touched(paths, p)) {
+                    restyle(ctx, false);
                 }
-                if let Some(c) = HOST.with(|h| h.borrow().as_ref().and_then(|x| x.controller.clone())) {
-                    page_background(&c);
-                }
-                post(&json!({"op": "theme", "theme": t}));
             }
-            Event::SettingsChanged(paths) if is_open() => post(&json!({"op": "changed", "paths": paths, "settings": snapshot(ctx)})),
             _ => {}
         }
     }

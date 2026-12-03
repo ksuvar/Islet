@@ -64,6 +64,9 @@ macro_rules! files {
             include_str!(concat!($lang, "/update.json")),
             include_str!(concat!($lang, "/links.json")),
             include_str!(concat!($lang, "/uninstall.json")),
+            include_str!(concat!($lang, "/settings_look.json")),
+            include_str!(concat!($lang, "/controls.json")),
+            include_str!(concat!($lang, "/usage.json")),
         ]
     };
 }
@@ -206,10 +209,10 @@ mod tests {
         let extra: Vec<_> = tr.keys().filter(|k| !en.contains_key(*k)).collect();
         assert!(extra.is_empty(), "tr has keys en lacks {extra:?}");
         super::set_language("tr");
-        assert_eq!(super::t("menu.quit"), "Islet'ten çık");
+        assert_eq!(super::t("menu.quit"), "Islet Desktop'tan çık");
         assert_eq!(super::t("no.such.key"), "no.such.key");
         super::set_language("de");
-        assert_ne!(super::t("menu.quit"), "Quit Islet");
+        assert_ne!(super::t("menu.quit"), "Quit Islet Desktop");
         assert_eq!(super::t("no.such.key"), "no.such.key");
     }
 

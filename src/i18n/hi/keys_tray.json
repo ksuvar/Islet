@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "ऑडियो आउटपुट नहीं बदल सका",
   "notice.hotkeys_taken": "कुछ शॉर्टकट पहले से इस्तेमाल में हैं",
   "notice.hotkeys_taken_body": "{keys} कोई दूसरा ऐप पहले से इस्तेमाल कर रहा है। सेटिंग्स > शॉर्टकट में दूसरी कुंजियाँ चुनें।",
-  "welcome.title": "Islet में आपका स्वागत है",
+  "welcome.title": "Islet Desktop में आपका स्वागत है",
   "welcome.body": "आइलैंड खोलने के लिए उस पर पॉइंटर रोकें, या {key} दबाएँ।",
   "welcome.body_no_key": "आइलैंड खोलने के लिए उस पर पॉइंटर रोकें, या ट्रे आइकन पर क्लिक करें।",
   "tour.1.title": "कार्ड खोलें",

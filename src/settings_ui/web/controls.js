@@ -76,7 +76,7 @@ const UI = (() => {
     const state = el("span", { className: "state", ariaHidden: "true" });
     const show = (v) => { box.checked = !!v; state.textContent = t(v ? "ui.on" : "ui.off"); };
     bind(box, path, show);
-    box.onchange = () => { show(box.checked); Islet.set(path, box.checked); };
+    box.onchange = () => { show(box.checked); Islet.set(path, box.checked); if (o.onSet) o.onSet(box.checked); };
     return row(path, el("span", { className: "ctl" }, state, box), o);
   }
 

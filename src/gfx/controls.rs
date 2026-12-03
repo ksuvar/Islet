@@ -733,16 +733,23 @@ impl Tooltip {
         if text.is_empty() {
             return;
         }
-        let p = c.pal;
-        let f = Font::ui(12.0).center();
-        let (tw, _) = c.measure(text, f);
-        let (w, h) = (tw + 16.0, 24.0);
+        let (w, h) = Self::size(c, text);
         let y = if anchor.y - h - 6.0 >= 0.0 { anchor.y - h - 6.0 } else { anchor.b() + 6.0 };
-        let r = Rect::new(anchor.cx() - w / 2.0, y, w, h);
+        Self::at(c, Rect::new(anchor.cx() - w / 2.0, y, w, h), text, alpha);
+    }
+
+    /// Size of the tooltip for `text`, DIPs.
+    pub fn size(c: &Canvas, text: &str) -> (f32, f32) {
+        (c.measure(text, Font::ui(12.0).center()).0 + 16.0, 24.0)
+    }
+
+    /// Draws the tooltip in `r` (text ellipsised when `r` is narrower than [`Tooltip::size`]).
+    pub fn at(c: &mut Canvas, r: Rect, text: &str, alpha: f32) {
+        let p = c.pal;
         let bg = if p.oled { Color::BLACK } else if p.light { Color::rgb(0xf9f9f9) } else { Color::rgb(0x2c2c2c) };
         c.fill_rrect(r, 4.0, bg.alpha(alpha));
         c.stroke_rrect(r.inset(0.5, 0.5), 4.0, p.hairline.alpha(alpha), 1.0);
-        c.text(text, r, f, p.fg.alpha(alpha));
+        c.text(text, r.inset(8.0, 0.0), Font::ui(12.0).center(), p.fg.alpha(alpha));
     }
 }
 

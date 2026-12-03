@@ -11,6 +11,7 @@
 //! | id          | file (under the home folder)                 | how                                     |
 //! |-------------|----------------------------------------------|-----------------------------------------|
 //! | claude      | .claude/settings.json                        | HTTP hooks (SessionStart: command)      |
+//! | claude_limits | .claude/settings.json                      | `statusLine` command (plan limits, `usage.rs`); refused when one is set or `disableAllHooks` is on |
 //! | codex       | .codex/hooks.json + .codex/config.toml       | command hooks + top-level `notify`      |
 //! | gemini      | .gemini/settings.json + .gemini/config/hooks.json | Gemini CLI hooks + Antigravity hook set "islet" |
 //! | t3          | the claude + codex entries (T3 Code runs them; sessions are recognised by the process chain) |
@@ -40,6 +41,7 @@ pub const CONNECTORS: &[(&str, &str)] = &[
     ("aider", "Aider"),
     ("copilot", "GitHub Copilot CLI"),
     ("qwen", "Qwen Code"),
+    ("claude_limits", "Claude Code plan limits"),
 ];
 
 pub fn url(port: u16, source: &str, event: &str) -> String {
@@ -49,6 +51,12 @@ pub fn url(port: u16, source: &str, event: &str) -> String {
 /// Shell line that posts the hook's stdin (bash, cmd and PowerShell all accept this quoting).
 fn curl(port: u16, source: &str, event: &str) -> String {
     format!("curl.exe -s -m 3 -H \"Content-Type: application/json\" --data-binary \"@-\" \"{}\"", url(port, source, event))
+}
+
+/// Claude Code's config folder: `CLAUDE_CONFIG_DIR` when set (only for the real home, so tests stay in theirs).
+fn claude_dir(home: &Path) -> PathBuf {
+    let env = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|v| !v.is_empty() && self::home().as_deref() == Some(home));
+    env.map(PathBuf::from).unwrap_or_else(|| home.join(".claude"))
 }
 
 /// Ours = points at our agent endpoint.
@@ -98,7 +106,8 @@ fn claude(home: &Path, port: u16) -> Edit {
             (*e, json!({ "hooks": [h] }))
         })
         .collect();
-    Edit { dir: home.join(".claude"), path: home.join(".claude").join("settings.json"), kind: Kind::Groups(list) }
+    let dir = claude_dir(home);
+    Edit { path: dir.join("settings.json"), dir, kind: Kind::Groups(list) }
 }
 
 fn codex(home: &Path, port: u16) -> [Edit; 2] {
@@ -120,6 +129,13 @@ fn edits(id: &str, home: &Path, port: u16) -> Vec<Edit> {
     match id {
         "claude" => vec![claude(home, port)],
         "codex" => codex(home, port).into(),
+        "claude_limits" => {
+            let dir = claude_dir(home);
+            // Claude Code shows the command's output as the row: `-o NUL` keeps whatever answers on the port
+            // (a 404 page, another program while Islet is not running) out of it.
+            let line = json!({ "type": "command", "command": curl(port, "claude", "StatusLine").replacen("curl.exe -s", "curl.exe -s -o NUL", 1) });
+            vec![Edit { dir: dir.clone(), path: dir.join("settings.json"), kind: Kind::Named("statusLine", line) }]
+        }
         "t3" => {
             let mut v = vec![claude(home, port)];
             v.extend(codex(home, port));
@@ -293,8 +309,15 @@ fn change(old: Option<&str>, kind: &Kind, add: bool) -> Result<Option<String>, S
             };
             let root = doc.as_object_mut().ok_or("not a JSON object; left unchanged")?;
             if let Kind::Named(key, _) = kind {
-                if root.get(*key).is_some_and(ours) {
-                    root.remove(*key);
+                match root.get(*key) {
+                    Some(v) if ours(v) => {
+                        root.remove(*key);
+                    }
+                    Some(_) if add => return Err(format!("already has its own `{key}`; left unchanged")),
+                    _ => {}
+                }
+                if add && *key == "statusLine" && root.get("disableAllHooks") == Some(&Value::Bool(true)) {
+                    return Err("`disableAllHooks` is on, so Claude Code runs no status line; left unchanged".into());
                 }
             } else if let Some(h) = root.get_mut("hooks") {
                 let h = h.as_object_mut().ok_or("`hooks` is not an object; left unchanged")?;
@@ -339,6 +362,17 @@ fn strip_block(text: &str) -> String {
         }
     }
     out
+}
+
+/// True when the part of a file that `kind` edits holds `pat` (one of our entries). JSON kinds look only at
+/// their own key, so the Claude hooks and the Claude status line in one file are told apart.
+fn holds(kind: &Kind, text: &str, pat: &str) -> bool {
+    let part = |key: &str| serde_json::from_str::<Value>(text).ok().and_then(|d| d.get(key).map(Value::to_string)).is_some_and(|s| s.contains(pat));
+    match kind {
+        Kind::Groups(_) | Kind::Flat(_) => part("hooks"),
+        Kind::Named(key, _) => part(key),
+        _ => text.contains(pat),
+    }
 }
 
 /// True when a file's text holds one of our hooks (any port).
@@ -429,22 +463,24 @@ pub fn state(id: &str, home: &Path, port: u16) -> Option<bool> {
         return None;
     }
     let ours = format!("127.0.0.1:{port}/agent?source=");
-    Some(list.iter().any(|e| std::fs::read_to_string(&e.path).is_ok_and(|t| t.contains(&ours))))
+    Some(list.iter().any(|e| std::fs::read_to_string(&e.path).is_ok_and(|t| holds(&e.kind, &t, &ours))))
 }
 
 /// After `tools.port` changed: rewrites every hook file that holds our hooks so they post to `port`. Files without
 /// our hooks are left alone. Returns the files rewritten, and the ones that failed with why.
 pub fn repoint(home: &Path, port: u16) -> Outcome {
     let mut out = Outcome::default();
-    let mut seen: Vec<PathBuf> = Vec::new();
+    let mut seen = Vec::new();
     for (id, _) in CONNECTORS {
         for e in edits(id, home, port) {
-            if seen.contains(&e.path) {
+            // One file can hold two connectors' parts (Claude hooks + status line): each is repointed on its own.
+            let k = (e.path.clone(), std::mem::discriminant(&e.kind));
+            if seen.contains(&k) {
                 continue;
             }
-            seen.push(e.path.clone());
+            seen.push(k);
             let Ok(old) = std::fs::read_to_string(&e.path) else { continue };
-            if !holds_ours(&old) {
+            if !holds_ours(&old) || !holds(&e.kind, &old, "/agent?source=") {
                 continue;
             }
             match change(Some(&old), &e.kind, true).and_then(|new| write(&e.path, Some(&old), new)) {
@@ -653,6 +689,39 @@ mod tests {
         assert_eq!(std::fs::read_to_string(h.join(".claude/settings.json.islet-backup")).unwrap(), original, "backup is the pre-Islet file");
         run("claude", &h, 47901, false).unwrap();
         assert_eq!(std::fs::read_to_string(h.join(".claude/settings.json.islet-backup")).unwrap(), original);
+        let _ = std::fs::remove_dir_all(&h);
+    }
+
+    #[test]
+    fn claude_limits_status_line() {
+        let h = home("claude_limits");
+        std::fs::create_dir_all(h.join(".claude")).unwrap();
+        let f = h.join(".claude/settings.json");
+        // The user's own status line is never replaced.
+        std::fs::write(&f, pretty(&json!({ "statusLine": { "type": "command", "command": "mine.sh" } }))).unwrap();
+        let o = run("claude_limits", &h, 47900, true).unwrap();
+        assert!(o.changed.is_empty() && o.skipped.len() == 1);
+        assert_eq!(read(&f)["statusLine"]["command"], "mine.sh");
+        // Without one: added, and told apart from the hooks in the same file.
+        std::fs::write(&f, "{}").unwrap();
+        run("claude_limits", &h, 47900, true).unwrap();
+        let cmd = read(&f)["statusLine"]["command"].as_str().unwrap().to_string();
+        assert!(cmd.contains("127.0.0.1:47900/agent?source=claude&event=StatusLine") && cmd.starts_with("curl.exe -s -o NUL "));
+        assert_eq!(state("claude_limits", &h, 47900), Some(true));
+        assert_eq!(state("claude", &h, 47900), Some(false));
+        // A port change repoints the status line without adding hooks nobody connected.
+        repoint(&h, 47901);
+        let d = read(&f);
+        assert!(d["statusLine"].to_string().contains(":47901/") && d.get("hooks").is_none());
+        run("claude", &h, 47901, true).unwrap();
+        run("claude_limits", &h, 47901, false).unwrap();
+        let d = read(&f);
+        assert!(d.get("statusLine").is_none() && d.get("hooks").is_some());
+        assert_eq!(state("claude", &h, 47901), Some(true));
+        // Hooks and status lines turned off: refused, so the page never says Connected for nothing.
+        std::fs::write(&f, "{\"disableAllHooks\": true}").unwrap();
+        let o = run("claude_limits", &h, 47901, true).unwrap();
+        assert!(o.changed.is_empty() && o.skipped.len() == 1);
         let _ = std::fs::remove_dir_all(&h);
     }
 }

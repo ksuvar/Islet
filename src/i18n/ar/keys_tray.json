@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "تعذّر تبديل مخرج الصوت",
   "notice.hotkeys_taken": "بعض الاختصارات مستخدمة",
   "notice.hotkeys_taken_body": "يستخدم تطبيق آخر {keys} بالفعل. اختر مفاتيح أخرى من الإعدادات > المفاتيح.",
-  "welcome.title": "مرحبًا بك في Islet",
+  "welcome.title": "مرحبًا بك في Islet Desktop",
   "welcome.body": "أبقِ المؤشر على الجزيرة لفتحها، أو اضغط {key}.",
   "welcome.body_no_key": "أبقِ المؤشر على الجزيرة لفتحها، أو انقر أيقونة الدرج.",
   "tour.1.title": "افتح البطاقة",

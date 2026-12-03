@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "Tidak bisa mengganti output suara",
   "notice.hotkeys_taken": "Beberapa pintasan sedang dipakai",
   "notice.hotkeys_taken_body": "Aplikasi lain sudah memakai {keys}. Pilih tombol lain di Pengaturan > Tombol.",
-  "welcome.title": "Selamat datang di Islet",
+  "welcome.title": "Selamat datang di Islet Desktop",
   "welcome.body": "Diamkan penunjuk di atas pulau untuk membukanya, atau tekan {key}.",
   "welcome.body_no_key": "Diamkan penunjuk di atas pulau untuk membukanya, atau klik ikon baki.",
   "tour.1.title": "Buka kartu",

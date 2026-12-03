@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "สลับเอาต์พุตเสียงไม่ได้",
   "notice.hotkeys_taken": "แป้นลัดบางรายการถูกใช้อยู่",
   "notice.hotkeys_taken_body": "แอปอื่นใช้ {keys} อยู่แล้ว เลือกแป้นอื่นได้ใน การตั้งค่า > แป้นลัด",
-  "welcome.title": "ยินดีต้อนรับสู่ Islet",
+  "welcome.title": "ยินดีต้อนรับสู่ Islet Desktop",
   "welcome.body": "วางตัวชี้ค้างไว้บนเกาะเพื่อเปิด หรือกด {key}",
   "welcome.body_no_key": "วางตัวชี้ค้างไว้บนเกาะเพื่อเปิด หรือคลิกไอคอนในถาด",
   "tour.1.title": "เปิดการ์ด",

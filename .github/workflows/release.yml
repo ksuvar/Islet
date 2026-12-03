@@ -43,30 +43,6 @@ jobs:
         shell: pwsh
         run: ./tools/build.ps1 -Zip
 
-      # Code signing. DISABLED: it needs a SignPath organization. To turn it on, set the repository variable
-      # SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN, replace the two slugs, and uncomment both steps.
-      # They replace the two exes in dist\ with signed ones before the checksums below and the attestations in
-      # publish. Not signed in this step (CODE_SIGNING_POLICY.md says so): the islet.exe and islet_styler.dll
-      # inside the setup, and the islet.exe inside the zip, which build.ps1 packs before signing.
-      # - name: Upload unsigned exes for signing
-      #   id: unsigned
-      #   if: vars.SIGNPATH_ORGANIZATION_ID != ''
-      #   uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      #   with:
-      #     name: unsigned
-      #     path: dist/*.exe
-      # - name: Sign with SignPath
-      #   if: vars.SIGNPATH_ORGANIZATION_ID != ''
-      #   uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
-      #   with:
-      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-      #     organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-      #     project-slug: PROJECT_SLUG
-      #     signing-policy-slug: SIGNING_POLICY_SLUG
-      #     github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
-      #     wait-for-completion: true
-      #     output-artifact-directory: dist
-
       - name: Checksums
         shell: pwsh
         run: ./tools/build.ps1 -HashOnly
@@ -107,7 +83,7 @@ jobs:
           $notes = @(
             "## Downloads",
             "",
-            "- **IsletSetup-$v.exe** installs Islet for your user account. Islet updates itself from it.",
+            "- **IsletSetup-$v.exe** installs Islet Desktop for your user account. Islet Desktop updates itself from it.",
             "- **Islet-$v-portable.exe** is the same app as one file. Run it from any folder.",
             "- **Islet-$v-portable.zip** holds the portable exe and the license.",
             "",
@@ -136,8 +112,8 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag --repo $repo --clobber $files
             if ($LASTEXITCODE -ne 0) { exit 1 }
-            gh release edit $tag --repo $repo --title "Islet $v" --notes-file notes.md --draft=false
+            gh release edit $tag --repo $repo --title "Islet Desktop $v" --notes-file notes.md --draft=false
           } else {
-            gh release create $tag --repo $repo --title "Islet $v" --notes-file notes.md --generate-notes $files
+            gh release create $tag --repo $repo --title "Islet Desktop $v" --notes-file notes.md --generate-notes $files
           }
           if ($LASTEXITCODE -ne 0) { exit 1 }

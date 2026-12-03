@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "無法切換音訊輸出",
   "notice.hotkeys_taken": "部分快速鍵已被佔用",
   "notice.hotkeys_taken_body": "{keys} 已被其他 App 使用。請在 設定 > 快速鍵 中選擇其他按鍵。",
-  "welcome.title": "歡迎使用 Islet",
+  "welcome.title": "歡迎使用 Islet Desktop",
   "welcome.body": "將指標停在動態島上或按 {key} 即可開啟。",
   "welcome.body_no_key": "將指標停在動態島上或點按系統匣圖示即可開啟。",
   "tour.1.title": "開啟卡片",

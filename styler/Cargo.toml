@@ -3,7 +3,7 @@ name = "islet_styler"
 authors = ["The Islet Authors"]
 license = "GPL-3.0-or-later"
 description = "Islet's shell styler: restyles Windows 11 shell flyouts through XAML Diagnostics while Islet runs"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 
 # Built and copied by tools/build.ps1 (or: `cargo build --release --manifest-path styler/Cargo.toml`, then ship

@@ -20,7 +20,7 @@ fn main() {
     i18n(&Path::new(&dir).join("src").join("i18n"));
     web(&Path::new(&dir).join("src").join("settings_ui").join("web"));
     let out_dir = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap_or_default());
-    let info = winres::Info { version: env!("CARGO_PKG_VERSION"), description: "Islet", original_filename: "islet.exe" };
+    let info = winres::Info { version: env!("CARGO_PKG_VERSION"), description: "Islet Desktop", original_filename: "islet.exe" };
     winres::embed(&Path::new(&dir).join("assets").join("islet.ico"), &info, &out_dir.join("islet.res"));
     styler(&out_dir);
 }
@@ -68,6 +68,10 @@ fn web(root: &Path) {
     println!("cargo:rerun-if-changed=src/settings_ui/web");
     let mut raw = Vec::new();
     collect(root, "", &|_| true, &mut raw);
+    // The logo for the About page, served as `islet.svg`.
+    let logo = root.join("../../../assets/islet.svg");
+    println!("cargo:rerun-if-changed={}", logo.display());
+    collect_one(&logo, &mut raw);
     let out_dir = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap_or_default());
     std::fs::write(out_dir.join("settings_web.bin"), pack(&raw)).expect("write packed web");
 }

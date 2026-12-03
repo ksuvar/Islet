@@ -1,10 +1,9 @@
-//! Windows shell glue: tray icon, popup menus, run-at-startup (HKCU Run key), the generated app icon,
+//! Windows shell glue: tray icon, popup menus, run-at-startup (HKCU Run key), the app icon (the logo resource),
 //! and argv forwarding to the running instance.
 
 use crate::i18n::t;
-use std::sync::OnceLock;
+use std::sync::Mutex;
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::Registry::*;
 use windows::Win32::UI::Shell::*;
@@ -22,64 +21,59 @@ fn w16(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// A 32x32 icon drawn in code (a dark island pill with a light rim), shared by the tray and windows.
-pub fn app_icon() -> HICON {
-    static ICON: OnceLock<isize> = OnceLock::new();
-    let h = *ICON.get_or_init(|| unsafe {
-        const N: i32 = 32;
-        let mut px = vec![0u32; (N * N) as usize];
-        // Signed distance to a rounded rect (pill) centred in the icon; 1 px anti-aliased edge.
-        let (hw, hh, r) = (14.0f32, 7.5f32, 7.5f32);
-        for y in 0..N {
-            for x in 0..N {
-                let (dx, dy) = ((x as f32 + 0.5 - 16.0).abs() - (hw - r), (y as f32 + 0.5 - 16.0).abs() - (hh - r));
-                let d = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0) - r;
-                let cover = (0.5 - d).clamp(0.0, 1.0);
-                if cover <= 0.0 {
-                    continue;
-                }
-                let rim = (1.0 - (d + 1.5).abs()).clamp(0.0, 1.0);
-                let v = (0x10 as f32 + (0xf0 - 0x10) as f32 * rim) * cover;
-                let a = (cover * 255.0) as u32;
-                let c = v as u32;
-                px[(y * N + x) as usize] = (a << 24) | (c << 16) | (c << 8) | c;
-            }
+/// The logo (icon resource 1, built from assets/islet.ico) at `size` px. Each size is loaded once and kept
+/// for the life of the process (a handful of DPI sizes at most), so callers never destroy it.
+pub fn app_icon(size: i32) -> HICON {
+    static ICONS: Mutex<Vec<(i32, isize)>> = Mutex::new(Vec::new());
+    let mut icons = ICONS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(&(_, h)) = icons.iter().find(|(s, _)| *s == size) {
+        return HICON(h as _);
+    }
+    let h = unsafe {
+        let inst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None).unwrap_or_default();
+        windows::Win32::UI::Controls::LoadIconWithScaleDown(Some(inst.into()), PCWSTR(1 as _), size, size).unwrap_or_default()
+    };
+    if !h.is_invalid() {
+        icons.push((size, h.0 as isize));
+    }
+    h
+}
+
+/// The small (title bar, tray) or large (Alt+Tab) icon size at `dpi`.
+pub fn icon_size(small: bool, dpi: u32) -> i32 {
+    unsafe { windows::Win32::UI::HiDpi::GetSystemMetricsForDpi(if small { SM_CXSMICON } else { SM_CXICON }, dpi) }
+}
+
+/// Sets a window's title bar and Alt+Tab icons for its current DPI (call again on WM_DPICHANGED).
+pub fn set_window_icons(hwnd: HWND) {
+    let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) }.max(96);
+    for (kind, small) in [(ICON_SMALL, true), (ICON_BIG, false)] {
+        let icon = app_icon(icon_size(small, dpi));
+        unsafe { SendMessageW(hwnd, WM_SETICON, Some(WPARAM(kind as usize)), Some(LPARAM(icon.0 as isize))) };
+    }
+}
+
+/// The tray icon size: the small icon size at the taskbar's DPI.
+fn tray_icon_size() -> i32 {
+    let dpi = unsafe {
+        match FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) {
+            Ok(h) => windows::Win32::UI::HiDpi::GetDpiForWindow(h),
+            Err(_) => 0,
         }
-        let bi = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: N,
-                biHeight: -N,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut bits = std::ptr::null_mut();
-        let Ok(color) = CreateDIBSection(None, &bi, DIB_RGB_COLORS, &mut bits, None, 0) else { return 0 };
-        std::ptr::copy_nonoverlapping(px.as_ptr(), bits as *mut u32, px.len());
-        // All-zero AND mask (1 bpp, rows padded to 16 bits): paths that ignore alpha draw the pill, not noise.
-        let zeros = [0u8; (N * N / 8) as usize];
-        let mask = CreateBitmap(N, N, 1, 1, Some(zeros.as_ptr() as *const _));
-        let info = ICONINFO { fIcon: TRUE, hbmMask: mask, hbmColor: color, ..Default::default() };
-        let icon = CreateIconIndirect(&info).map(|i| i.0 as isize).unwrap_or(0);
-        let _ = DeleteObject(color.into());
-        let _ = DeleteObject(mask.into());
-        icon
-    });
-    HICON(h as _)
+    };
+    let dpi = if dpi == 0 { unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() } } else { dpi };
+    icon_size(true, dpi.max(96))
 }
 
 pub struct Tray {
     hwnd: HWND,
     added: bool,
+    size: i32,
 }
 
 impl Tray {
     pub fn new(hwnd: HWND) -> Self {
-        let mut t = Tray { hwnd, added: false };
+        let mut t = Tray { hwnd, added: false, size: tray_icon_size() };
         t.add();
         t
     }
@@ -91,7 +85,7 @@ impl Tray {
             uID: 1,
             uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
             uCallbackMessage: WM_APP_TRAY,
-            hIcon: app_icon(),
+            hIcon: app_icon(self.size),
             ..Default::default()
         };
         for (dst, src) in d.szTip.iter_mut().zip(t("tray.tip").encode_utf16().take(127)) {
@@ -102,6 +96,7 @@ impl Tray {
 
     /// Adds (or re-adds after Explorer restarts: TaskbarCreated) the icon.
     pub fn add(&mut self) {
+        self.size = tray_icon_size();
         unsafe {
             self.added = Shell_NotifyIconW(NIM_ADD, &self.data()).as_bool();
             if !self.added {
@@ -110,6 +105,19 @@ impl Tray {
         }
         if !self.added {
             crate::log_warn!("tray: icon not added");
+        }
+    }
+}
+
+impl Tray {
+    /// Swaps in the icon for the taskbar's DPI when it changed (display or scale change).
+    pub fn refresh(&mut self) {
+        let size = tray_icon_size();
+        if self.added && size != self.size {
+            self.size = size;
+            unsafe {
+                let _ = Shell_NotifyIconW(NIM_MODIFY, &self.data());
+            }
         }
     }
 }

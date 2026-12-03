@@ -233,7 +233,7 @@
   "ui.safe_mode": "セーフモード",
   "ui.data_folder": "データフォルダー",
   "ui.open": "開く",
-  "ui.safe_banner": "Islet はセーフモードで起動しました。機能を 1 つずつオンに戻すか、Islet を通常どおり再起動してください。",
+  "ui.safe_banner": "Islet Desktop はセーフモードで起動しました。機能を 1 つずつオンに戻すか、Islet を通常どおり再起動してください。",
   "ui.auto_place": "タイムゾーンの都市",
   "ui.date_format": "YYYY-MM-DD",
   "ui.default_camera": "既定のカメラ",

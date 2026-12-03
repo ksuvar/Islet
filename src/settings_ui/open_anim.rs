@@ -229,9 +229,9 @@ fn island_color(s: &Settings) -> Color {
     crate::gfx::material::make(s).fill()
 }
 
-/// The page background (`--bg` in app.css).
+/// The page base colour (`--base` in app.css), also under the glass look: its dark tint is close to it.
 fn page_color() -> Color {
-    Color::rgb(if crate::shell::apps_dark() { 0x202020 } else { 0xf3f3f3 })
+    Color::rgb(super::theme::base(crate::shell::apps_dark()))
 }
 
 struct Run {

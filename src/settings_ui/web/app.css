@@ -1,11 +1,13 @@
-/* Islet settings: the Windows 11 Settings look. Colour tokens follow the WinUI 3 theme resources; the
-   accent comes from Windows (app.js sets --acc-l / --acc-d / --link-l / --link-d from meta.theme).
-   html.dark = Windows apps theme is dark, html.mica = Mica is behind the page. */
+/* Islet settings: Windows 11 controls on a solid near-black (dark) or clean light page. The accent comes
+   from Windows (app.js sets --acc-l / --acc-d / --link-l / --link-d from meta.theme).
+   html.dark = Windows apps theme is dark, html.glass = the transient (acrylic) backdrop is behind a
+   transparent page (Glass island surface + appearance.glass_settings, see theme.rs).
+   --base (sidebar, title bar) must match theme.rs BASE_DARK / BASE_LIGHT. */
 :root {
   color-scheme: light;
-  --fg: rgba(0,0,0,.894); --fg2: rgba(0,0,0,.62); --fg3: rgba(0,0,0,.447); --fg-dis: rgba(0,0,0,.361);
-  --solid: #f3f3f3; --bg: transparent; --flyout: #f9f9f9; --flyout-line: rgba(0,0,0,.0578);
-  --card: rgba(255,255,255,.7); --card2: rgba(246,246,246,.5); --stroke: rgba(0,0,0,.0578);
+  --fg: rgba(0,0,0,.894); --fg2: rgba(0,0,0,.62); --fg3: rgba(0,0,0,.55); --fg-dis: rgba(0,0,0,.361);
+  --base: #f3f3f6; --bg: #fafafb; --solid: #fff; --flyout: #fcfcfd; --flyout-line: rgba(0,0,0,.08);
+  --card: #fff; --card2: #f6f6f8; --stroke: rgba(0,0,0,.07); --rim: transparent;
   --ctl: rgba(255,255,255,.7); --ctl-hover: rgba(249,249,249,.5); --ctl-press: rgba(249,249,249,.3); --ctl-input: #fff;
   --ctl-line: rgba(0,0,0,.0578); --ctl-edge: rgba(0,0,0,.1622); --strong: rgba(0,0,0,.447); --alt: rgba(0,0,0,.0241);
   --hover: rgba(0,0,0,.0373); --press: rgba(0,0,0,.0241); --divider: rgba(0,0,0,.0803); --thumb: #fff;
@@ -19,19 +21,38 @@
 }
 :root.dark {
   color-scheme: dark;
-  --fg: #fff; --fg2: rgba(255,255,255,.786); --fg3: rgba(255,255,255,.545); --fg-dis: rgba(255,255,255,.363);
-  --solid: #202020; --flyout: #2c2c2c; --flyout-line: rgba(0,0,0,.2);
-  --card: rgba(255,255,255,.0512); --card2: rgba(255,255,255,.0326); --stroke: rgba(0,0,0,.1);
-  --ctl: rgba(255,255,255,.0605); --ctl-hover: rgba(255,255,255,.0837); --ctl-press: rgba(255,255,255,.0326); --ctl-input: rgba(30,30,30,.7);
+  --fg: #f5f5f7; --fg2: rgba(255,255,255,.62); --fg3: rgba(255,255,255,.5); --fg-dis: rgba(255,255,255,.363);
+  --base: #0e0e10; --bg: #131315; --solid: #1b1b1e; --flyout: #202024; --flyout-line: rgba(255,255,255,.08);
+  --card: #1b1b1e; --card2: #171719; --stroke: rgba(255,255,255,.06);
+  --ctl: rgba(255,255,255,.0605); --ctl-hover: rgba(255,255,255,.0837); --ctl-press: rgba(255,255,255,.0326); --ctl-input: #0f0f11;
   --ctl-line: rgba(255,255,255,.0698); --ctl-edge: rgba(255,255,255,.093); --strong: rgba(255,255,255,.545); --alt: rgba(0,0,0,.1);
   --hover: rgba(255,255,255,.0605); --press: rgba(255,255,255,.0419); --divider: rgba(255,255,255,.0837); --thumb: #454545;
   --acc: var(--acc-d, #60cdff); --acc-fg: #000; --link: var(--link-d, #99ebff);
   --focus: #fff; --focus-in: rgba(0,0,0,.7);
-  --warn: #fce100; --warn-bg: #433519; --ok: #6ccb5f; --err: #ff99a4; --err-fg: #000; --seg: rgba(0,0,0,.1); --seg-on: rgba(255,255,255,.0837);
-  --shadow: 0 8px 16px rgba(0,0,0,.26); --shadow-ctl: 0 1px 2px rgba(0,0,0,.2);
+  --warn: #fce100; --warn-bg: #3a2f14; --ok: #6ccb5f; --err: #ff99a4; --err-fg: #000; --seg: rgba(0,0,0,.25); --seg-on: rgba(255,255,255,.09);
+  --shadow: 0 8px 24px rgba(0,0,0,.5); --shadow-ctl: 0 1px 2px rgba(0,0,0,.3);
 }
-/* The page is transparent: Mica shows through it, or (Windows 10, 11 21H2) the WebView's solid
-   #202020 / #f3f3f3, on which the translucent card fills give Windows' own #2b2b2b / #fbfbfb. */
+/* Glass: frosted panels over the backdrop. The page tint (html background) keeps text readable over any
+   wallpaper; the sidebar shows more of the backdrop than the content; cards get a top-edge highlight.
+   backdrop-filter only on flyouts: the DWM backdrop is outside the page, so blurring under cards would
+   only cost GPU time. */
+:root.glass {
+  --base: transparent; --bg: rgba(250,250,252,.32); --solid: #f4f4f7; --flyout: rgba(252,252,253,.8); --flyout-line: rgba(0,0,0,.08);
+  --card: rgba(255,255,255,.58); --card2: rgba(255,255,255,.42); --stroke: rgba(0,0,0,.06); --rim: rgba(255,255,255,.85);
+  --tint: radial-gradient(120% 80% at 0% 0%, rgba(255,255,255,.35), rgba(255,255,255,0) 60%), linear-gradient(rgba(244,244,247,.6), rgba(244,244,247,.68));
+}
+:root.glass.dark {
+  --bg: rgba(14,14,16,.24); --solid: #232327; --flyout: rgba(30,30,34,.8); --flyout-line: rgba(255,255,255,.1);
+  --card: rgba(255,255,255,.075); --card2: rgba(255,255,255,.05); --stroke: rgba(255,255,255,.09); --rim: rgba(255,255,255,.12);
+  --ctl-input: rgba(0,0,0,.32); --seg: rgba(0,0,0,.22);
+  --tint: radial-gradient(120% 80% at 0% 0%, rgba(255,255,255,.07), rgba(255,255,255,0) 60%), linear-gradient(rgba(12,12,14,.56), rgba(12,12,14,.64));
+}
+:root.glass { background: var(--tint); }
+:root.glass { --glass-edge: inset 0 1px 0 var(--rim), inset 0 0 0 1px rgba(255,255,255,.06), inset 0 -3px 6px -3px rgba(0,0,0,.18); }
+/* Same slab as the island: lit top edge, faint bright rim all round, soft shade along the bottom. */
+:root.glass .row, :root.glass pre.code { border-radius: 8px; box-shadow: var(--glass-edge), 0 1px 3px rgba(0,0,0,.12); }
+:root.glass .row.hit { box-shadow: var(--glass-edge), 0 0 0 2px var(--acc); }
+:root.glass .menu, :root.glass .toast { backdrop-filter: blur(24px) saturate(1.4); }
 /* Accessibility page choices that also apply to this window. */
 .hc { --fg2: var(--fg); --fg3: var(--fg2); --stroke: var(--fg3); --ctl-line: var(--fg3); --ctl-edge: var(--fg3); }
 @media (prefers-contrast: more) { .hc-system { --fg2: var(--fg); --fg3: var(--fg2); --stroke: var(--fg3); --ctl-line: var(--fg3); } }
@@ -40,8 +61,8 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
-html { background: var(--bg); }
-body { margin: 0; display: flex; background: var(--bg); color: var(--fg); font: 14px/20px var(--text); overflow: hidden; -webkit-font-smoothing: antialiased; }
+html { background: var(--base); }
+body { margin: 0; display: flex; color: var(--fg); font: 14px/20px var(--text); overflow: hidden; -webkit-font-smoothing: antialiased; }
 ::selection { background: var(--acc); color: var(--acc-fg); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 4px; }
 a { color: var(--link); text-decoration: none; }
@@ -59,8 +80,7 @@ button { font: inherit; color: inherit; cursor: default; }
 nav { width: 300px; flex: none; display: flex; flex-direction: column; padding: 4px 8px 16px 4px; overflow: auto; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 12px 16px 16px; font: 600 14px/20px var(--text); }
 .brand .ver { color: var(--fg3); font: 12px/16px var(--text); }
-.logo { width: 28px; height: 12px; border-radius: 6px; background: var(--fg); box-shadow: 0 0 0 3px var(--solid), 0 0 0 4px var(--fg3); }
-:root.mica .logo { box-shadow: 0 0 0 1px var(--fg3); }
+.logo { width: 24px; height: 24px; flex: none; }
 .searchbox { position: relative; margin: 0 4px 12px 8px; }
 .searchbox .icon { position: absolute; right: 11px; top: 10px; font-size: 12px; color: var(--fg2); pointer-events: none; }
 #search { width: 100%; height: 32px; padding: 0 34px 0 11px; border-radius: 4px; border: 1px solid var(--ctl-line); border-bottom-color: var(--strong); background: var(--ctl); color: var(--fg); font: inherit;
@@ -84,7 +104,7 @@ nav { width: 300px; flex: none; display: flex; flex-direction: column; padding: 
 #pages button:active::before { transform: scaleY(.625); }
 
 /* ---- page: fixed header (title, island preview) over a scrolling list of cards ---- */
-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
 .page-top, #scroll { padding: 0 40px; scrollbar-gutter: stable; }
 .page-top { flex: none; overflow: hidden; }
 #scroll { flex: 1; overflow: auto; padding-bottom: 48px; }
@@ -282,7 +302,7 @@ button.ib .icon { font-size: 12px; }
 .isl .clip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 .isl.glass { backdrop-filter: blur(var(--blur)) saturate(1.6); }
 .isl.glass .clip::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,calc(var(--hl) * .9)), inset 0 0 0 1px rgba(255,255,255,calc(var(--hl) * .35)), inset 0 -8px 18px rgba(255,255,255,calc(var(--hl) * .12)); }
+  box-shadow: inset 0 1px 0 rgba(255,255,255,calc(var(--hl) * .9)), inset 0 0 0 1px rgba(255,255,255,calc(var(--hl) * .35)), inset 0 0 3px 1px rgba(255,255,255,calc(var(--hl) * .18)), inset 0 -6px 10px -6px rgba(0,0,0,.3); }
 .isl.fringe .clip::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 1px 0 0 rgba(255,80,120,.35), inset -1px 0 0 rgba(80,160,255,.35); }
 .isl.oled { box-shadow: inset 0 0 0 1px #2a2a2a; }
 /* Notch: flush with the top edge, square top, concave outer corners. */

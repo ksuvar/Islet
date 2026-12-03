@@ -1,5 +1,6 @@
 //! The one installer window: destination folder with a "..." button, "Desktop shortcut" and "Start with
-//! Windows" check boxes (plus WebView2 when it is missing), the license line, a status line and
+//! Windows" check boxes (plus WebView2 when it is missing), an "Options" group (Islet taskbar, Glass look:
+//! both off, passed to Islet as first-run flags, never settings.json), the license line, a status line and
 //! Install / Cancel, which become Launch / Close when done. Standard controls with the Windows 11 colours,
 //! light or dark like the Windows apps theme, per-monitor DPI v2. The work runs on a worker thread.
 
@@ -27,13 +28,17 @@ const ID_STARTUP: i32 = 104;
 const ID_WEBVIEW: i32 = 105;
 const ID_LICENSE: i32 = 106;
 const ID_STATUS: i32 = 107;
+const ID_TASKBAR: i32 = 108;
+const ID_GLASS: i32 = 109;
+const ID_OPTIONS: i32 = 111;
+const BOXES: [i32; 5] = [ID_DESKTOP, ID_STARTUP, ID_WEBVIEW, ID_TASKBAR, ID_GLASS];
 /// Text labels of the check boxes are `id + LABEL` (clicking one toggles its box).
 const LABEL: i32 = 10;
 const WM_STEP: u32 = WM_APP + 1;
 const WM_DONE: u32 = WM_APP + 2;
 const STEPS: [&str; 3] = ["closing", "copying", "getting_webview"];
 /// Client width in DIP.
-const W: i32 = 460;
+const W: i32 = 480;
 
 #[derive(PartialEq)]
 enum Phase {
@@ -53,6 +58,10 @@ struct State {
     phase: Phase,
     error: bool,
     dir: String,
+    /// This Windows runs the Glass look; otherwise its box stays disabled.
+    glass_ok: bool,
+    /// Ticked "Options" as first-run tokens: passed on Launch, else saved for Islet's next start.
+    first_run: Vec<&'static str>,
 }
 
 thread_local! {
@@ -75,17 +84,18 @@ fn apps_dark() -> bool {
     r.is_ok() && v == 0
 }
 
+fn windows_build() -> u32 {
+    let mut buf = [0u16; 16];
+    let mut len = 32u32;
+    let k = w!(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+    let r = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, k, w!("CurrentBuildNumber"), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as _), Some(&mut len)) };
+    if r.is_err() { 0 } else { String::from_utf16_lossy(&buf[..(len as usize / 2).saturating_sub(1)]).parse().unwrap_or(0) }
+}
+
 /// uxtheme's unnamed exports (by ordinal, Windows 10 1903+): SetPreferredAppMode(AllowDark) for the
 /// process and AllowDarkModeForWindow per control, so themed controls draw dark.
 fn allow_dark(hwnd: Option<HWND>) {
-    let build: u32 = {
-        let mut buf = [0u16; 16];
-        let mut len = 32u32;
-        let k = w!(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
-        let r = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, k, w!("CurrentBuildNumber"), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as _), Some(&mut len)) };
-        if r.is_err() { 0 } else { String::from_utf16_lossy(&buf[..(len as usize / 2).saturating_sub(1)]).parse().unwrap_or(0) }
-    };
-    if build < 18362 {
+    if windows_build() < 18362 {
         return;
     }
     unsafe {
@@ -145,9 +155,14 @@ fn fonts(dpi: u32) -> (HFONT, HFONT) {
 fn layout(webview: bool) -> (Vec<(i32, i32, i32, i32, i32)>, i32) {
     let mut v = vec![(ID_DIR_LABEL, 20, 18, W - 40, 20), (ID_DIR, 20, 42, W - 40 - 40, 26), (ID_BROWSE, W - 20 - 34, 42, 34, 26)];
     let mut y = 82;
-    for id in [ID_DESKTOP, ID_STARTUP].into_iter().chain(webview.then_some(ID_WEBVIEW)) {
-        v.push((id, 20, y, 20, 20));
-        v.push((id + LABEL, 46, y, W - 66, 20));
+    for id in [ID_DESKTOP, ID_STARTUP].into_iter().chain(webview.then_some(ID_WEBVIEW)).chain([ID_TASKBAR, ID_GLASS]) {
+        if id == ID_TASKBAR {
+            v.push((ID_OPTIONS, 20, y + 8, W - 40, 20));
+            y += 32;
+        }
+        // 14 DIP fits the 13 DIP box but not the box's own text, which starts about 16 DIP in.
+        v.push((id, 20, y, 14, 20));
+        v.push((id + LABEL, 42, y, W - 62, 20));
         y += 28;
     }
     y += 6;
@@ -195,7 +210,9 @@ fn status(hwnd: HWND, text: &str, error: bool) {
 }
 
 fn enable_inputs(hwnd: HWND, on: bool) {
-    for id in [ID_DIR, ID_BROWSE, ID_DESKTOP, ID_STARTUP, ID_WEBVIEW, ID_DESKTOP + LABEL, ID_STARTUP + LABEL, ID_WEBVIEW + LABEL, IDOK.0, IDCANCEL.0] {
+    let glass_ok = ST.with(|s| s.borrow().as_ref().is_some_and(|s| s.glass_ok));
+    for id in [ID_DIR, ID_BROWSE, IDOK.0, IDCANCEL.0].into_iter().chain(BOXES).chain(BOXES.map(|b| b + LABEL)) {
+        let on = on && (glass_ok || (id != ID_GLASS && id != ID_GLASS + LABEL));
         unsafe {
             let _ = EnableWindow(item(hwnd, id), on);
         }
@@ -230,10 +247,12 @@ fn start(hwnd: HWND) {
     };
     let opts = Options { dir: dir.clone(), desktop: checked(hwnd, ID_DESKTOP), startup: checked(hwnd, ID_STARTUP) };
     let webview = ST.with(|s| s.borrow().as_ref().is_some_and(|s| s.webview_missing)) && checked(hwnd, ID_WEBVIEW);
+    let first_run = crate::logic::first_run_tokens(checked(hwnd, ID_TASKBAR), checked(hwnd, ID_GLASS));
     ST.with(|s| {
         if let Some(s) = s.borrow_mut().as_mut() {
             s.phase = Phase::Working;
             s.dir = dir;
+            s.first_run = first_run;
         }
     });
     enable_inputs(hwnd, false);
@@ -270,7 +289,7 @@ fn finish(hwnd: HWND, r: std::result::Result<bool, String>) {
                 }
             });
             status(hwnd, t(if webview_ok { "done" } else { "done_no_webview" }), !webview_ok);
-            for id in [ID_DIR, ID_BROWSE, ID_DESKTOP, ID_STARTUP, ID_WEBVIEW, ID_DESKTOP + LABEL, ID_STARTUP + LABEL, ID_WEBVIEW + LABEL] {
+            for id in [ID_DIR, ID_BROWSE].into_iter().chain(BOXES).chain(BOXES.map(|b| b + LABEL)) {
                 unsafe {
                     let _ = EnableWindow(item(hwnd, id), false);
                 }
@@ -330,9 +349,22 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 match id {
                     _ if working => {}
                     x if x == IDOK.0 && phase_done => {
-                        let dir = ST.with(|s| s.borrow().as_ref().map(|s| s.dir.clone())).unwrap_or_default();
-                        install::launch(&dir);
-                        let _ = DestroyWindow(hwnd);
+                        let (dir, first_run) = ST.with(|s| s.borrow().as_ref().map(|s| (s.dir.clone(), s.first_run.clone()))).unwrap_or_default();
+                        // A file from an earlier setup run must not override these choices at Islet's start.
+                        install::save_first_run(&[]);
+                        match install::launch(&dir, &first_run) {
+                            Ok(()) => {
+                                // Passed, so closing the window does not also save them for the next start.
+                                ST.with(|s| {
+                                    if let Some(s) = s.borrow_mut().as_mut() {
+                                        s.first_run.clear();
+                                    }
+                                });
+                                let _ = DestroyWindow(hwnd);
+                            }
+                            // The window stays; closing it saves the choices for the next start.
+                            Err(e) => status(hwnd, &t("launch_failed").replace("{e}", &e.to_string()), true),
+                        }
                     }
                     x if x == IDOK.0 => start(hwnd),
                     x if x == IDCANCEL.0 => {
@@ -340,7 +372,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                     }
                     ID_BROWSE => browse(hwnd),
                     ID_LICENSE => open_license(),
-                    x if (ID_DESKTOP + LABEL..=ID_WEBVIEW + LABEL).contains(&x) && code == STN_CLICKED => {
+                    x if BOXES.contains(&(x - LABEL)) && code == STN_CLICKED => {
                         let b = x - LABEL;
                         set_checked(hwnd, b, !checked(hwnd, b));
                         let _ = SetFocus(Some(item(hwnd, b)));
@@ -372,11 +404,15 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 let (dark, bg, _, error) = colors();
                 let hdc = HDC(wp.0 as _);
                 let is_status = HWND(lp.0 as _) == item(hwnd, ID_STATUS);
-                let fg = match (is_status && error, dark) {
-                    (true, true) => rgb(0xFF, 0x99, 0xA4),
-                    (true, false) => rgb(0xC4, 0x2B, 0x1C),
-                    (false, true) => rgb(0xFF, 0xFF, 0xFF),
-                    (false, false) => rgb(0x1A, 0x1A, 0x1A),
+                let caption = HWND(lp.0 as _) == item(hwnd, ID_OPTIONS);
+                let fg = match (is_status && error, caption, dark) {
+                    (true, _, true) => rgb(0xFF, 0x99, 0xA4),
+                    (true, _, false) => rgb(0xC4, 0x2B, 0x1C),
+                    // The group caption in the secondary text colour, so it does not read as a box's label.
+                    (false, true, true) => rgb(0x9E, 0x9E, 0x9E),
+                    (false, true, false) => rgb(0x5F, 0x5F, 0x5F),
+                    (false, false, true) => rgb(0xFF, 0xFF, 0xFF),
+                    (false, false, false) => rgb(0x1A, 0x1A, 0x1A),
                 };
                 SetTextColor(hdc, fg);
                 SetBkColor(hdc, if dark { rgb(0x20, 0x20, 0x20) } else { rgb(0xF3, 0xF3, 0xF3) });
@@ -398,6 +434,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             WM_DPICHANGED => {
                 let dpi = (wp.0 & 0xFFFF) as u32;
+                set_icons(hwnd, dpi);
                 ST.with(|s| {
                     if let Some(s) = s.borrow_mut().as_mut() {
                         let _ = DeleteObject(s.font.into());
@@ -420,6 +457,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 LRESULT(0)
             }
             WM_DESTROY => {
+                // Installed but closed without Launch: a running Islet (started from the new shortcut) gets the
+                // ticked options now, else it applies them at its next start. Nothing ticked clears an old file.
+                if let Some((dir, first_run)) = ST.with(|s| s.borrow_mut().as_mut().filter(|s| s.phase == Phase::Done).map(|s| (s.dir.clone(), std::mem::take(&mut s.first_run)))) {
+                    if first_run.is_empty() || !install::islet_running() || install::launch(&dir, &first_run).is_err() {
+                        install::save_first_run(&first_run);
+                    }
+                }
                 PostQuitMessage(0);
                 LRESULT(0)
             }
@@ -454,11 +498,13 @@ pub fn run(dir: Option<String>) -> i32 {
             return 1;
         };
         let dpi = GetDpiForWindow(hwnd).max(96);
+        set_icons(hwnd, dpi);
         let (font, link_font) = fonts(dpi);
         let (bg, edit_bg) = if dark { (CreateSolidBrush(rgb(0x20, 0x20, 0x20)), CreateSolidBrush(rgb(0x2D, 0x2D, 0x2D))) } else { (CreateSolidBrush(rgb(0xF3, 0xF3, 0xF3)), CreateSolidBrush(rgb(0xFF, 0xFF, 0xFF))) };
         let webview_missing = !crate::webview::installed();
+        let glass_ok = crate::logic::glass_supported(windows_build());
         ST.with(|s| {
-            *s.borrow_mut() = Some(State { dpi, dark, font, link_font, bg, edit_bg, webview_missing, phase: Phase::Ready, error: false, dir: String::new() })
+            *s.borrow_mut() = Some(State { dpi, dark, font, link_font, bg, edit_bg, webview_missing, phase: Phase::Ready, error: false, dir: String::new(), glass_ok, first_run: Vec::new() })
         });
         let d = BOOL(dark as i32);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &d as *const _ as _, size_of::<BOOL>() as u32);
@@ -497,12 +543,23 @@ pub fn run(dir: Option<String>) -> i32 {
         if webview_missing {
             boxes.push((ID_WEBVIEW, "webview", true));
         }
+        // Off by default, also on upgrades: an unticked box never turns anything off in Islet.
+        let glass = if glass_ok { "glass" } else { "glass_unsupported" };
+        boxes.extend([(ID_TASKBAR, "taskbar", false), (ID_GLASS, glass, false)]);
         for (id, key, on) in boxes {
+            if id == ID_TASKBAR {
+                child(w!("STATIC"), t("options"), ID_OPTIONS, 0, 0);
+            }
             // The box keeps its text for screen readers; it is clipped, and the label next to it is drawn in
             // the theme colour (dark themed check boxes draw their own text black).
             child(w!("BUTTON"), t(key), id, tab | BS_AUTOCHECKBOX as u32, 0);
-            child(w!("STATIC"), t(key), id + LABEL, 0x100 /* SS_NOTIFY */, 0);
+            // SS_NOTIFY | SS_ENDELLIPSIS: one line, so a long translation is never cut in half by the row height.
+            child(w!("STATIC"), t(key), id + LABEL, 0x100 | 0x4000, 0);
             set_checked(hwnd, id, on);
+            if id == ID_GLASS && !glass_ok {
+                let _ = EnableWindow(item(hwnd, id), false);
+                let _ = EnableWindow(item(hwnd, id + LABEL), false);
+            }
         }
         child(w!("BUTTON"), &t("license").replace("<a>", "").replace("</a>", ""), ID_LICENSE, tab | BS_OWNERDRAW as u32, 0);
         child(w!("STATIC"), "", ID_STATUS, 0, 0);
@@ -532,5 +589,17 @@ pub fn run(dir: Option<String>) -> i32 {
             }
         });
         0
+    }
+}
+
+/// Title bar and Alt+Tab icons from icon 1 at the window's DPI (the class icon is sized for the system DPI).
+/// shortcut: icons of a previous DPI are not destroyed, fine for a window that lives a minute.
+unsafe fn set_icons(hwnd: HWND, dpi: u32) {
+    let Ok(inst) = (unsafe { GetModuleHandleW(None) }) else { return };
+    for (kind, metric) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
+        let n = unsafe { GetSystemMetricsForDpi(metric, dpi) };
+        if let Ok(i) = unsafe { LoadIconWithScaleDown(Some(inst.into()), PCWSTR(1 as _), n, n) } {
+            unsafe { SendMessageW(hwnd, WM_SETICON, Some(WPARAM(kind as usize)), Some(LPARAM(i.0 as isize))) };
+        }
     }
 }

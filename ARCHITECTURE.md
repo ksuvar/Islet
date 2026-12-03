@@ -1,6 +1,10 @@
 # Islet architecture contract
 
-Islet is a Windows 10/11 dynamic-island / notch app written in Rust.
+Islet Desktop ("Islet" for short in code and docs) is a Windows 10/11 dynamic-island / notch app written in Rust.
+The product name shown to users is "Islet Desktop". Internal names (islet.exe, `%APPDATA%\Islet`, registry keys,
+the AppUserModelID `Islet.App`, window classes, settings keys, the repo and release file names) stay "Islet".
+The logo is `assets/islet.svg`, and `tools/icon.ps1` renders `assets/png/*.png`, `assets/social.png` and
+`assets/islet.ico` from it.
 It is free software under GPL-3.0-or-later (see LICENSE). **Rules for everyone working on this repo:**
 
 - Original work only. Never decompile, disassemble, or copy code, strings, images, icons or fonts from any other
@@ -48,7 +52,7 @@ src/
   app.rs                 App, Ctx, message loop, timers, event dispatch, frame scheduling
   event.rs               enum Event (all cross-module events), Sender
   log.rs                 append-only log in %APPDATA%\Islet\islet.log (rotates at 1 MB)
-  shell.rs               tray icon, popup menus, run-at-startup (HKCU Run), generated app icon, argv forwarding
+  shell.rs               tray icon, popup menus, run-at-startup (HKCU Run), app icon (icon resource 1), argv forwarding
   uninstall.rs           "Uninstall Islet" (tray, About): confirm dialog, leftovers (agent hooks, perf group, extracted DLL), then the installed setup or portable self-cleanup
   settings/mod.rs        Settings (serde, #[serde(default)] everywhere), load/save (atomic + .bak), apply/notify
   i18n/mod.rs            t("key") lookup; strings in i18n/<lang>/<feature>.json (merged); en + tr complete, others fall back to en
@@ -58,7 +62,8 @@ src/
     material/mod.rs      Material trait + Backdrop + REGISTRY (one line per material); one file per material:
     material/solid.rs    Black, Graphite, Pure white, Acrylic look, tinted themes
     material/oled.rs     OLED black: no grey fills, dimmed text, 1-2 px pixel-shift orbit
-    material/glass.rs    Glass ("LiquidGlass"): backdrop capture (WGC, own windows excluded) + blur + refraction + specular
+    material/glass.rs    Glass ("LiquidGlass"): backdrop capture (WGC, own windows excluded) + light blur + adaptation
+    material/lens.rs     Glass slab from the shape alone: bevel height field, refraction map, caustic, rim light, shades (GPU)
     controls.rs          Shared Fluent controls: Slider, Toggle, Button/icon button, Segmented, TextInput, Tooltip
     a11y.rs              Minimal UI Automation provider (name / control type / value of the focused thing per window)
     anim.rs              Spring (critically damped / bouncy), tweens, Motion settings (Fluid/Balanced/Saver, reduce motion)
@@ -77,12 +82,12 @@ src/
 tools/footprint.ps1      120 s idle sample (CPU, private WS, private bytes, threads, handles, GPU) vs the budget
 tools/build.ps1          release build: styler DLL, app (embeds the DLL: ISLET_EMBED_STYLER), setup/ (embeds both);
                          dist\: IsletSetup-<v>.exe, Islet-<v>-portable.exe, -Zip zip, .sha256 each + SHA256SUMS.txt; checks imports
-tools/icon.ps1           renders assets/islet.ico (the app_icon pill, 16-256 px); tools/winres.rs writes the .res
+tools/icon.ps1           renders assets/islet.ico (16-256 px) from assets/islet.svg with headless Edge; tools/winres.rs writes the .res
                          (icon + VERSIONINFO) that build.rs and setup/build.rs link (no rc.exe)
 setup/                   per-user installer / silent upgrade (/S) / uninstaller, its own workspace; static CRT via .cargo/config.toml
 .github/workflows/release.yml  v* tag: tests, build, provenance attestation per file, GitHub Release with all dist\ files;
                          workflow_dispatch = dry run (artifact upload only); build job read-only, publish job writes;
-                         a disabled SignPath signing step
+                         files are not code signed
 ```
 
 ## Core interfaces (owned by the foundation; features implement them)
@@ -173,8 +178,10 @@ Contract details (they supersede the sketch above where they differ):
   Each connection has an overall deadline (10 s + 1 s per 256 KB of body); LAN connections get a thread each (max 8).
 - Materials (`gfx/material/`): `trait Material { paint(&mut self, &mut Canvas, &Backdrop), palette, animating,
   pointer, pixel_shift, set_paused }`; `Backdrop` = shape geometry, body rect, monitor rect, screen origin + px/DIP,
-  time. The island never matches on a material. OLED's `pixel_shift` orbits 0-2 px (one px every 3 min); the island
-  re-asks every minute. `set_paused(true)` while the island is hidden or a game is in front (stop capture).
+  time. The island never matches on a material. `paint` may change `c.pal` for that window (Glass over a bright
+  backdrop uses the light palette), so content reads `c.pal` after `paint`, never a palette taken before it. OLED's `pixel_shift` orbits 0-2 px (one px every 3 min); the island
+  re-asks every minute and moves the content only (the shape stays on the screen edge). `Backdrop::stroke_rim` outlines
+  a shape except along screen edges; `material::halo` is extra window room a material paints into (Glass shadow). `set_paused(true)` while the island is hidden or a game is in front (stop capture).
 - Frames: a requested redraw (`ctx.request_frame()`) draws every island window; otherwise only windows whose springs
   or rect moved, or whose content animates, are drawn. Unchanged windows are not presented; the first presented window
   waits for vsync, the rest present immediately; with no vsync'd present the loop waits on `DwmFlush`.
@@ -300,11 +307,17 @@ mode, colour pick, screenshot, screen record, new reminder, stream chat, launche
 About: version, footprint (RAM/CPU), log export.
 
 ### Our additions
-- **Liquid Glass** surface: Apple-style: live backdrop (Windows.Graphics.Capture of the monitor with our windows
-  excluded), gaussian blur, edge refraction (displacement map stronger near the rim), chromatic fringe, specular
-  rim highlight that follows the pointer, subtle tint; falls back to Acrylic when capture is unavailable.
+- **Liquid Glass** surface: clear glass: live backdrop (Windows.Graphics.Capture of the monitor with our windows
+  excluded), light blur, lensing along the rim (a slab with a circular bevel, almost a third of the height on pills
+  and at most 22 DIPs on cards, refracted by its normal), a caustic line inside the rim coloured by the backdrop, a
+  slight chromatic fringe where the rim bends hardest, a crisp rim light that leans toward the pointer, a soft
+  inner shade along the bottom, brightness that adapts to the backdrop (over bright content the glass turns light
+  with dark text, animated), a shadow that deepens over busy content; a translucent static slab with the same rim,
+  caustic and shade when capture is unavailable. The bar uses the same material. The settings window cannot bend
+  what is behind it (Windows draws its backdrop), so its glass option gets the lit rim and bottom shade only.
+  `cargo test glass_preview -- --ignored` renders it offscreen, `glass_cost` times a frame.
 - **OLED mode**: pure #000 surface, no grey fills (outlines instead), dimmed static text, periodic 1-2 px pixel
-  shift of all static content and the pill position to prevent burn-in, optional auto-dim after idle.
+  shift of the content to prevent burn-in (the shape stays put), optional auto-dim after idle.
 - Dock magnification animation on the taskbar (cosine falloff, springy), icon bounce on launch.
 - T3 Code + more agent connectors (see AI agents).
 
@@ -364,8 +377,9 @@ About: version, footprint (RAM/CPU), log export.
   (CapabilityAccessManager ConsentStore LastUsedTimeStop==0 or audio session enumeration on capture endpoints).
 - **FPS** from Windows frame events (ETW DXGI/DxgKrnl present events, PresentMon-style), nothing injected; needs a
   one-time permission (user in "Performance Log Users", elevated helper, ask once).
-- **Controls tab:** Wi-Fi, Bluetooth (Windows.Devices.Radios), night light, focus assist / DND, mute, power mode;
-  brightness + volume sliders.
+- **Controls tab:** Wi-Fi, Bluetooth (Windows.Devices.Radios; Wi-Fi also wlanapi), night light, do not disturb, mute,
+  power mode; a click acts in place, right click or long press opens Settings, unavailable tiles say why;
+  brightness (WMI, DDC/CI, SDR content brightness on HDR displays) + volume sliders.
 - **Reminders and timers** show over fullscreen games (borderless/windowed).
 - **Hidden until hover:** nothing drawn until the pointer rests on the top edge where the island would be.
 

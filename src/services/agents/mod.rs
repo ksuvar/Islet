@@ -4,7 +4,8 @@
 //! - `POST /agent?source=<id>[&event=<name>]`: hook payloads from the connected agents (`connectors.rs`) and
 //!   custom agents named in `agents.custom`; normalized by `payload.rs`, tagged with the window to focus
 //!   (`procs.rs`) and delivered as `Event::Agent`. The Agents tab (`island/tabs/agents.rs`) keeps the sessions.
-//!   Registered while `agents.show` or `agents.tab` is on.
+//!   Registered while `agents.show`, `agents.tab` or `agents.limits` is on.
+//!   `event=StatusLine` from Claude Code is its status line input: only `rate_limits` is kept (`usage.rs`).
 //! - `POST /notify` `{"title", "body", "icon"?: "E7F4", "seconds"?: 5, "id"?}` (or a plain-text title): a notice.
 //! - `POST /tile` `{"id"?, "title", "text"?, "progress"?: 0..1 or 0..100, "icon"?, "ttl"?: seconds, "clear"?}`:
 //!   a live tile on the resting pill (priority 10) until cleared or `ttl` (default 10 min) runs out.
@@ -20,6 +21,7 @@ pub mod connectors;
 pub mod model;
 pub mod payload;
 pub mod procs;
+pub mod usage;
 
 use crate::app::{Ctx, Feature};
 use crate::event::{Action, Event, Notice};
@@ -71,6 +73,9 @@ fn handle_agent(req: &Request) -> Response {
     let source = req.param("source").unwrap_or_default().to_ascii_lowercase();
     if !allowed(&source) {
         return Response::text(403, "unknown agent: add its name under Settings > AI agents > Custom agents");
+    }
+    if source == "claude" && req.param("event") == Some("StatusLine") {
+        return usage::status_line(req);
     }
     let body = if req.body.iter().all(u8::is_ascii_whitespace) {
         Value::Null
@@ -267,7 +272,7 @@ impl Agents {
     fn sync_routes(&mut self, ctx: &Ctx) {
         let s = ctx.settings();
         *lock(&CUSTOM) = s.agents.custom.iter().map(|c| c.trim().to_ascii_lowercase()).filter(|c| !c.is_empty()).collect();
-        let want = (s.agents.show || s.agents.tab, s.tools.notify_endpoint);
+        let want = (s.agents.show || s.agents.tab || s.agents.limits, s.tools.notify_endpoint);
         if want.0 != self.routes.0 {
             if want.0 {
                 http::route(Scope::Local, "POST", "/agent", MAX_AGENT_BODY, handle_agent);

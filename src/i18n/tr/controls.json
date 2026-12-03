@@ -1,0 +1,11 @@
+{
+  "ctl.hint": "Windows ayarları için sağ tıklayın veya basılı tutun",
+  "ctl.why.no_wifi": "Wi-Fi bağdaştırıcısı bulunamadı",
+  "ctl.why.wifi_switch": "Wi-Fi donanım anahtarından veya uçak modu tuşundan kapalı",
+  "ctl.why.no_bluetooth": "Bluetooth bağdaştırıcısı bulunamadı",
+  "ctl.why.radio_denied": "Windows uygulamaların kablosuz bağlantıları değiştirmesine izin vermiyor",
+  "ctl.why.night_light": "Önce gece ışığını Windows ayarlarında bir kez açın",
+  "ctl.why.focus": "Windows burada uygulamaların rahatsız etmeyin modunu değiştirmesine izin vermiyor",
+  "ctl.why.power": "Bu bilgisayarda güç modu kullanılamıyor",
+  "ctl.why.plan": "Güç modu yalnızca Dengeli planla çalışır"
+}

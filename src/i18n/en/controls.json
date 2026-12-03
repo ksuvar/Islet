@@ -1,0 +1,11 @@
+{
+  "ctl.hint": "Right-click or hold for Windows settings",
+  "ctl.why.no_wifi": "No Wi-Fi adapter found",
+  "ctl.why.wifi_switch": "Wi-Fi is off at the hardware switch or airplane mode key",
+  "ctl.why.no_bluetooth": "No Bluetooth adapter found",
+  "ctl.why.radio_denied": "Windows blocks apps from switching radios",
+  "ctl.why.night_light": "Turn night light on once in Windows settings first",
+  "ctl.why.focus": "Windows does not let apps switch do not disturb here",
+  "ctl.why.power": "Power mode is not available on this PC",
+  "ctl.why.plan": "Power mode only works with the Balanced plan"
+}

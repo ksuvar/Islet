@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "Nie udało się przełączyć wyjścia dźwięku",
   "notice.hotkeys_taken": "Niektóre skróty są zajęte",
   "notice.hotkeys_taken_body": "Inna aplikacja używa już {keys}. Wybierz inne klawisze w Ustawienia > Skróty.",
-  "welcome.title": "Witaj w Islet",
+  "welcome.title": "Witaj w Islet Desktop",
   "welcome.body": "Zatrzymaj kursor na wyspie, aby ją otworzyć, lub naciśnij {key}.",
   "welcome.body_no_key": "Zatrzymaj kursor na wyspie, aby ją otworzyć, lub kliknij ikonę w zasobniku.",
   "tour.1.title": "Otwórz kartę",

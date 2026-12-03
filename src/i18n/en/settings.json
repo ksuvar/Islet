@@ -233,7 +233,7 @@
   "ui.safe_mode": "Safe mode",
   "ui.data_folder": "Data folder",
   "ui.open": "Open",
-  "ui.safe_banner": "Islet started in safe mode. Turn features back on one by one, or restart Islet normally.",
+  "ui.safe_banner": "Islet Desktop started in safe mode. Turn features back on one by one, or restart Islet normally.",
   "ui.auto_place": "City of your time zone",
   "ui.date_format": "YYYY-MM-DD",
   "ui.default_camera": "Default camera",

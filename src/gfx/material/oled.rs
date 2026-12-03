@@ -41,8 +41,9 @@ impl Material for Oled {
     }
     fn paint(&mut self, c: &mut Canvas, b: &Backdrop) {
         c.fill_geometry(b.shape, Color::BLACK);
-        // An outline instead of a lighter fill shows the shape against a black desktop.
-        c.stroke_geometry(b.shape, self.palette().hairline, 1.0);
+        // An outline instead of a lighter fill shows the shape against a black desktop; never along the
+        // screen edge a notch hangs from.
+        b.stroke_rim(c, self.palette().hairline, 1.0);
     }
     fn pixel_shift(&self, unix_secs: u64) -> Option<(f32, f32)> {
         self.shift.then(|| orbit(unix_secs))
@@ -57,8 +58,15 @@ pub(super) fn make(s: &Settings, _kind: Surface) -> Box<dyn Material> {
     let mut pal = dark_palette(s, accent(s));
     pal.oled = true;
     pal.control = Color::CLEAR;
-    pal.fg = Color::WHITE.alpha(0.86);
-    pal.hairline = Color::WHITE.alpha(0.16);
+    // Quieter than Black: less light from the panel, static text dimmed most (it is what burns in).
+    // "Higher contrast" keeps the regular dark palette's secondary text.
+    pal.fg = Color::WHITE.alpha(0.82);
+    if !super::high_contrast(s) {
+        pal.fg2 = Color::WHITE.alpha(0.5);
+        pal.fg3 = Color::WHITE.alpha(0.3);
+    }
+    // Outlines replace fills, so they must stay visible on #000.
+    pal.hairline = Color::WHITE.alpha(0.2);
     Box::new(Oled { pal, shift: s.appearance.oled_pixel_shift })
 }
 
@@ -92,5 +100,17 @@ mod tests {
         assert!((d.fg.a - p.fg.a * DIM).abs() < 1e-6 && (d.accent.a - p.accent.a * DIM).abs() < 1e-6);
         assert!(d.oled && d.control == Color::CLEAR);
         assert!(set_dimmed(true) && !set_dimmed(true) && set_dimmed(false));
+    }
+
+    #[test]
+    fn oled_is_quieter_than_black() {
+        let mut s = Settings::default();
+        s.accessibility.higher_contrast = crate::settings::Tri::Off;
+        let o = make(&s, Surface::PureBlack).palette();
+        s.appearance.surface = Surface::Black;
+        let b = super::super::make(&s).palette();
+        assert!(o.fg.a < b.fg.a && o.fg2.a < b.fg2.a && o.fg3.a < b.fg3.a, "dimmer text");
+        assert!(o.control.a == 0.0 && b.control.a > 0.0, "no grey fills");
+        assert!(o.oled && !b.oled);
     }
 }

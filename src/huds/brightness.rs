@@ -1,8 +1,8 @@
 //! Brightness HUD. The built-in panel reports every change (brightness keys, ambient light sensor, adaptive
 //! brightness, dimming, Settings) through the `GUID_VIDEO_CURRENT_MONITOR_BRIGHTNESS` power setting
 //! (WM_POWERBROADCAST on the message window, no polling). Only changes right after user input show the HUD, so
-//! automatic ones stay silent. External DDC/CI monitors changed by the Controls tab report through
-//! `Event::Custom("brightness")` from `services::controls`.
+//! automatic ones stay silent. External DDC/CI monitors and HDR displays (SDR content brightness) changed by the
+//! Controls tab report through `Event::Custom("brightness")` from `services::controls`.
 
 use super::power::{Power, setting};
 use super::view::Level;

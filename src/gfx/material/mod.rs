@@ -18,9 +18,12 @@
 mod capture;
 mod color;
 mod glass;
+mod lens;
 mod live;
 pub(crate) use live::idle_ms;
 mod oled;
+#[cfg(test)]
+mod preview;
 mod solid;
 
 use color::readable;
@@ -54,6 +57,53 @@ pub struct Palette {
     pub light: bool,
 }
 
+impl Backdrop<'_> {
+    /// Sides of the body that lie on the monitor edge (left, top, right, bottom): a notch hangs from one.
+    /// Nothing is drawn along them (no rim, no outline): there the shape continues past the screen.
+    pub fn open_sides(&self) -> [bool; 4] {
+        let sx = |x: f32| self.origin.0 as f32 + x * self.k;
+        let sy = |y: f32| self.origin.1 as f32 + y * self.k;
+        let m = &self.monitor;
+        [
+            sx(self.body.x) <= m.left as f32 + 1.0,
+            sy(self.body.y) <= m.top as f32 + 1.0,
+            sx(self.body.r()) >= m.right as f32 - 1.0,
+            sy(self.body.b()) >= m.bottom as f32 - 1.0,
+        ]
+    }
+
+    /// Strokes the outline of the shape except along open sides: an outline there would show as a light
+    /// line where a notch meets the screen edge.
+    pub fn stroke_rim(&self, c: &Canvas, col: Color, width: f32) {
+        let open = self.open_sides();
+        if !open.contains(&true) {
+            return c.stroke_geometry(self.shape, col, width);
+        }
+        // Cut a band of the stroke width plus one device pixel off each open side.
+        let cut = width + 1.0 / self.k.max(0.5);
+        let b = self.body;
+        let far = 1e6;
+        let r = windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F {
+            left: if open[0] { b.x + cut } else { -far },
+            top: if open[1] { b.y + cut } else { -far },
+            right: if open[2] { b.r() - cut } else { far },
+            bottom: if open[3] { b.b() - cut } else { far },
+        };
+        unsafe {
+            use windows::Win32::Graphics::Direct2D::D2D1_ANTIALIAS_MODE_ALIASED;
+            c.dc.PushAxisAlignedClip(&r, D2D1_ANTIALIAS_MODE_ALIASED);
+            c.stroke_geometry(self.shape, col, width);
+            c.dc.PopAxisAlignedClip();
+        }
+    }
+}
+
+/// Extra room around the body the material draws into (Glass: its shadow), DIPs. The island grows its
+/// windows by this much; the open card still takes clicks only inside its shape.
+pub fn halo(s: &Settings) -> f32 {
+    if s.appearance.surface == Surface::LiquidGlass && !s.runtime.safe_mode { glass::HALO } else { 0.0 }
+}
+
 /// Everything a material needs to paint the body of one window for one frame.
 #[allow(dead_code)] // monitor / origin / k / time are for materials with a live backdrop (glass)
 pub struct Backdrop<'a> {
@@ -79,7 +129,8 @@ pub trait Material {
     fn fill(&self) -> Color {
         Color::BLACK
     }
-    /// Paints the body: backdrop (if any), fill and rim. Content is drawn on top afterwards.
+    /// Paints the body: backdrop (if any), fill and rim. Content is drawn on top afterwards with `c.pal`,
+    /// which a material may change here for this window (Glass turns light over bright backdrops).
     fn paint(&mut self, c: &mut Canvas, b: &Backdrop);
     /// True while the material itself needs frames (moving highlight, live backdrop).
     fn animating(&self) -> bool {

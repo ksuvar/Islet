@@ -21,7 +21,7 @@
   "notice.audio_output_failed": "Zvukový výstup se nepodařilo přepnout",
   "notice.hotkeys_taken": "Některé zkratky jsou obsazené",
   "notice.hotkeys_taken_body": "Jiná aplikace už používá {keys}. Zvolte jiné klávesy v Nastavení > Klávesy.",
-  "welcome.title": "Vítejte v Isletu",
+  "welcome.title": "Vítejte v aplikaci Islet Desktop",
   "welcome.body": "Ostrov otevřete tak, že na něm necháte spočinout ukazatel, nebo stiskněte {key}.",
   "welcome.body_no_key": "Ostrov otevřete tak, že na něm necháte spočinout ukazatel, nebo klikněte na ikonu v oznamovací oblasti.",
   "tour.1.title": "Otevřete kartu",

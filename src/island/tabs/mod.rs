@@ -11,6 +11,7 @@
 //! while a text field has focus, place the IME window with `ctx.island.ime_caret(field.caret_rect())`.
 
 pub mod agents;
+pub mod agents_usage;
 pub mod calls;
 pub mod camera;
 pub mod clipboard;

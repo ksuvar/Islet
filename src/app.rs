@@ -42,6 +42,7 @@ pub fn register_all() -> Vec<Box<dyn Feature>> {
         Box::new(crate::gfx::material::Surfaces::default()),
         Box::new(crate::island::tabs::clipboard::ClipboardHistory::default()),
         Box::new(crate::services::agents::Agents::default()),
+        Box::new(crate::island::tabs::agents_usage::Usage),
         Box::new(crate::services::hotkeys::Hotkeys::default()),
         Box::new(crate::services::actions::Actions),
         #[cfg(feature = "phone")]
@@ -53,6 +54,7 @@ pub fn register_all() -> Vec<Box<dyn Feature>> {
         Box::new(crate::services::update::Updater::default()),
         Box::new(crate::settings_ui::open_anim::OpenAnim::default()),
         Box::new(crate::uninstall::Uninstall),
+        Box::new(crate::first_run::FirstRun),
         // more features: one line each
     ];
     crate::huds::register(&mut f);
@@ -76,6 +78,8 @@ pub(crate) enum UiMsg {
     Tray(u32),
     Argv(Vec<String>),
     Display,
+    /// The message window moved to another DPI: reload the tray icon at the new size.
+    TrayDpi,
     SystemSettings,
     TaskbarCreated,
     /// WM_CLOSE on the message window (taskkill without /F, scripts) or the session ending: quit cleanly.
@@ -316,6 +320,8 @@ unsafe extern "system" fn msg_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             };
         }
         WM_DISPLAYCHANGE => post(UiMsg::Display),
+        // Only the tray icon follows the DPI of this window; the island handles its own.
+        WM_DPICHANGED => post(UiMsg::TrayDpi),
         WM_SETTINGCHANGE | WM_THEMECHANGED => post(UiMsg::SystemSettings),
         // Never let DefWindowProc destroy the message window: closing it means quitting.
         WM_CLOSE => post(UiMsg::Close),
@@ -526,8 +532,21 @@ impl App {
             }
             UiMsg::Tray(_) => {}
             UiMsg::Argv(args) => self.dispatch(Event::Argv(args)),
-            UiMsg::Display => self.island.display_changed(&mut self.ctx),
+            UiMsg::Display => {
+                self.island.display_changed(&mut self.ctx);
+                if let Some(t) = &mut self.tray {
+                    t.refresh();
+                }
+            }
+            UiMsg::TrayDpi => {
+                if let Some(t) = &mut self.tray {
+                    t.refresh();
+                }
+            }
             UiMsg::SystemSettings => {
+                if let Some(t) = &mut self.tray {
+                    t.refresh();
+                }
                 self.island.system_settings_changed(&mut self.ctx);
                 // Accent / light-dark / theme changes for features that follow Windows (e.g. the styler).
                 self.dispatch(Event::Custom("system.settings", serde_json::Value::Null));

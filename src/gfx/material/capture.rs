@@ -38,6 +38,8 @@ pub(super) struct Capture {
     shared: Arc<Shared>,
     /// The frame on screen (kept alive while its bitmap is in use) and its bitmap at the drawing DPI.
     frame: Option<(Direct3D11CaptureFrame, ID2D1Bitmap1)>,
+    /// Counts the frames taken: tells a new picture from the one already seen.
+    pub seq: u64,
 }
 
 /// Between the capture worker and the UI thread.
@@ -97,7 +99,7 @@ impl Capture {
             let _ = session.SetIsBorderRequired(false);
             session.StartCapture()?;
             crate::log_info!("glass: capture started for {}x{}", size.Width, size.Height);
-            Ok(Capture { mon, generation: gpu.generation, device, pool, session, size, shared, frame: None })
+            Ok(Capture { mon, generation: gpu.generation, device, pool, session, size, shared, frame: None, seq: 0 })
         }
     }
 
@@ -108,6 +110,7 @@ impl Capture {
         if let Some(f) = newest {
             match bitmap(gpu, &f, dpi) {
                 Ok(b) => {
+                    self.seq += 1;
                     if let Some((old, _)) = self.frame.replace((f, b)) {
                         let _ = old.Close();
                     }

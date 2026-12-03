@@ -6,7 +6,7 @@
   "upd.check": "Güncellemeleri denetle",
   "upd.check_now": "Şimdi denetle",
   "upd.checking": "Denetleniyor…",
-  "upd.available": "Islet {v} çıktı",
+  "upd.available": "Islet Desktop {v} çıktı",
   "upd.update": "Güncelle",
   "upd.later": "Sonra",
   "upd.skip": "Bu sürümü atla",
@@ -22,6 +22,6 @@
   "upd.tab": "Güncelleme",
   "upd.you_have": "Sizdeki sürüm: {v}.",
   "webview.missing": "Ayarlar için Microsoft Edge WebView2 Runtime gerekli",
-  "webview.missing_body": "Islet onsuz da çalışır, ama ayarlar penceresi ve web sekmesi açılamaz. Microsoft'tan kurup Ayarlar'ı yeniden açın.",
+  "webview.missing_body": "Islet Desktop onsuz da çalışır, ama ayarlar penceresi ve web sekmesi açılamaz. Microsoft'tan kurup Ayarlar'ı yeniden açın.",
   "webview.get": "WebView2'yi indir"
 }

@@ -6,9 +6,11 @@ Islet.page("about", (ui) => {
     const r = await Islet.call("about.export_log");
     Islet.toast(r && r.ok ? Islet.tf("ui.log_saved", { path: r.path }) : Islet.tf("ui.log_failed", { error: (r && r.error) || "" }));
   };
+  const top = ui.head("about");
+  top.prepend(ui.el("img", { src: "islet.svg", alt: "", width: 64, height: 64 }));
   return [
-    ui.head("about"),
-    ui.info("ui.version", "Islet " + m.version),
+    top,
+    ui.info("ui.version", "Islet Desktop " + m.version),
     ui.note("ui.licence"),
     ui.head("support"),
     ui.actions("links.star_hint", [["links.star", link("star")], ["links.sponsor", link("sponsor")], ["links.coffee", link("coffee")]]),
